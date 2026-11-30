@@ -75,6 +75,8 @@ sealed class Baza : IDisposable
             Izvrsi("ALTER TABLE programi_dan ADD COLUMN bajtova_down INTEGER NOT NULL DEFAULT 0");
             Izvrsi("ALTER TABLE programi_dan ADD COLUMN bajtova_up INTEGER NOT NULL DEFAULT 0");
         }
+        // the kind of an outage arrived later too: veza (no connection), tiho (connected, but silent), internet; old rows are veza
+        if (!Kolona("prekidi", "vrsta")) Izvrsi("ALTER TABLE prekidi ADD COLUMN vrsta TEXT");
     }
 
     bool Kolona(string tabela, string ime)
@@ -189,9 +191,9 @@ sealed class Baza : IDisposable
     const string VremePrekida = "yyyy-MM-dd HH:mm:ss";
 
     /// <summary>Written when the outage starts, so that it stays recorded even if the computer goes down with it.</summary>
-    public long PocniPrekid(string ime, DateTime pocetak)
+    public long PocniPrekid(string ime, DateTime pocetak, string vrsta)
     {
-        Upit("INSERT INTO prekidi (program, pocetak) VALUES (?, ?)", ime, pocetak.ToString(VremePrekida));
+        Upit("INSERT INTO prekidi (program, pocetak, vrsta) VALUES (?, ?, ?)", ime, pocetak.ToString(VremePrekida), vrsta);
         return (long)Upit("SELECT last_insert_rowid()")[0][0];
     }
 
@@ -199,12 +201,18 @@ sealed class Baza : IDisposable
         Upit("UPDATE prekidi SET kraj = ? WHERE id = ?", kraj.ToString(VremePrekida), id);
 
     /// <summary>The last outage of a program; the end is unknown if the program was closed during it.</summary>
-    public (DateTime? pocetak, DateTime? kraj) PoslednjiPrekid(string ime)
+    public (DateTime? pocetak, DateTime? kraj, string vrsta) PoslednjiPrekid(string ime)
     {
-        var r = Upit("SELECT pocetak, kraj FROM prekidi WHERE program = ? ORDER BY id DESC LIMIT 1", ime);
-        if (r.Count == 0) return (null, null);
-        return (DateTime.Parse((string)r[0][0]), r[0][1] is string kraj ? DateTime.Parse(kraj) : null);
+        var r = Upit("SELECT pocetak, kraj, COALESCE(vrsta, 'veza') FROM prekidi WHERE program = ? ORDER BY id DESC LIMIT 1", ime);
+        if (r.Count == 0) return (null, null, null);
+        return (DateTime.Parse((string)r[0][0]), r[0][1] is string kraj ? DateTime.Parse(kraj) : null, (string)r[0][2]);
     }
+
+    /// <summary>Outages that began after od, newest first (a few hundred at most: the screen shows 30 days).</summary>
+    public List<(long id, string program, string vrsta, DateTime pocetak, DateTime? kraj)> Prekidi(DateTime od) =>
+        [.. Upit("SELECT id, program, COALESCE(vrsta, 'veza'), pocetak, kraj FROM prekidi WHERE pocetak >= ? ORDER BY pocetak DESC, id DESC LIMIT 500",
+                 od.ToString(VremePrekida))
+            .Select(r => ((long)r[0], (string)r[1], (string)r[2], DateTime.Parse((string)r[3]), r[4] is string k ? DateTime.Parse(k) : (DateTime?)null))];
 
     /// <summary>Fold minutes older than 90 days into whole days.</summary>
     public void Sazmi(DateOnly danas)

@@ -222,7 +222,7 @@ sealed class Netmetar : ApplicationContext, IStanje
     readonly MiniProzor mini;
     readonly NotifyIcon tray;
     readonly ContextMenuStrip meni = new();
-    ToolStripMenuItem akcijaMini, akcijaPauza, stavkaOtvori, stavkaPodesavanja, stavkaIzvoz, stavkaPomoc, stavkaIzlaz;
+    ToolStripMenuItem akcijaMini, akcijaPauza, stavkaOtvori, stavkaPodesavanja, stavkaIzvoz, stavkaPrekidi, stavkaPomoc, stavkaIzlaz;
     readonly System.Windows.Forms.Timer tajmer = new() { Interval = 1000 };
     readonly Dictionary<(bool, bool, bool), Icon> ikoneTray = [];   // a few variants, made once
     (bool, bool, bool) ikonaTray;
@@ -247,9 +247,35 @@ sealed class Netmetar : ApplicationContext, IStanje
     public long PrenosSekundi => prenos ? (Environment.TickCount64 - prenosOd) / 1000 : 0;
     public IReadOnlyCollection<(double d, double u)> Grafikon => grafikon;
     public List<RedPrograma> Programi => pracenje.Redovi;
-    public string UPrekidu => pracenje.UPrekidu;
+    public string Uzbuna => pracenje.Uzbuna;
+    public bool BezInterneta => pracenje.BezInterneta;
+    public List<Prekid> Prekidi => pracenje.Prekidi;
 
     static string KljucMinuta() => DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+
+    // Test runs only (NETMETAR_FOLDER set): NETMETAR_SNIMCI=<folder> saves the screens every 5 seconds without showing a window.
+    readonly string snimci = string.IsNullOrEmpty(Podesavanja.TestFolder) ? null : Environment.GetEnvironmentVariable("NETMETAR_SNIMCI");
+
+    void SnimiTrenutak()
+    {
+        try
+        {
+            Directory.CreateDirectory(snimci);
+            int w = 980, h = GlavniProzor.VisinaZa(w);
+            var bio = glavni.Rezim;
+            foreach (var r in new[] { "uzivo", "programi", "prekidi" })
+            {
+                glavni.Rezim = r;
+                using var bmp = new Bitmap(w, h);
+                using (var g = Graphics.FromImage(bmp)) glavni.Nacrtaj(g, w, h);
+                bmp.Save(Path.Combine(snimci, $"{otkucaj:0000}_{r}.png"), ImageFormat.Png);
+            }
+            glavni.Rezim = bio;
+            using var m = mini.Slika();
+            m.Save(Path.Combine(snimci, $"{otkucaj:0000}_mini.png"), ImageFormat.Png);
+        }
+        catch (Exception e) { Podesavanja.Log("Probni snimak nije sačuvan", e); }
+    }
 
     public Netmetar(bool skriveno)
     {
@@ -370,11 +396,12 @@ sealed class Netmetar : ApplicationContext, IStanje
             var up = Format.BrzinaPrikaz(BrzinaUp, JedinicaBrzine);
             // NotifyIcon tooltip is limited to 63 characters; use separators, not escaped \\n.
             var tekst = $"▼{down.vrednost} {down.jedinica}  ▲{up.vrednost} {up.jedinica}  |  {Jez.T("Danas", "Today")} {Format.Gb(Danas)} GB" + (Pauza ? Jez.T(" | Pauza", " | Paused") : "");
-            if (UPrekidu != null) tekst = $"{Jez.T("PREKID", "DOWN")}: {UPrekidu}  |  {tekst}";
+            if (Uzbuna != null) tekst = $"{Uzbuna}  |  {tekst}";
             if (tekst.Length > 63) tekst = tekst[..63];
             if (tray.Text != tekst) tray.Text = tekst;
 
             OsveziIkonuTray();
+            if (snimci != null && otkucaj % 5 == 0) SnimiTrenutak();
             if (Environment.GetEnvironmentVariable("NM_DIAG") == "1")
                 Podesavanja.Log($"diag down={BrzinaDown:F0} up={BrzinaUp:F0} link={merac.Brzina} pct={100.0 * 8 * (BrzinaDown + BrzinaUp) / Math.Max(1, merac.Brzina):F3}");
         }
@@ -418,6 +445,7 @@ sealed class Netmetar : ApplicationContext, IStanje
     /// <summary>Exact bytes from the helper: added to today's per-program totals and queued for the database.</summary>
     void DodajMereno(Dictionary<string, (long d, long u)> sek)
     {
+        pracenje.Protok(sek);   // the Watch judges a stream by its upload
         var danas = dan.ToString("yyyy-MM-dd");
         foreach (var (ime, v) in sek)
         {
@@ -685,6 +713,11 @@ sealed class Netmetar : ApplicationContext, IStanje
             glavni.Rezim = glavni.Rezim switch { "mes" => "mesdani", "mesdani" => "uzivo", _ => "mes" };
             if (glavni.Rezim == "mesdani") glavni.VratiIstorijuNaPocetak();
         }
+        else if (k == "prekidi")
+        {
+            glavni.Rezim = glavni.Rezim == "prekidi" ? "uzivo" : "prekidi";
+            glavni.VratiPrekideNaPocetak();
+        }
         else glavni.Rezim = glavni.Rezim == k ? "uzivo" : k;
         glavni.Osvezi();
         if (mini.Visible) mini.Osvezi();
@@ -705,6 +738,15 @@ sealed class Netmetar : ApplicationContext, IStanje
         SetForegroundWindow(glavni.Handle);
     }
 
+    /// <summary>The OUTAGES screen, from the tray menu.</summary>
+    void OtvoriPrekide()
+    {
+        PrikaziGlavni();
+        glavni.Rezim = "prekidi";
+        glavni.VratiPrekideNaPocetak();
+        glavni.Osvezi();
+    }
+
     void NapraviMeni()
     {
         stavkaOtvori = new ToolStripMenuItem(null, null, (_, _) => PrikaziGlavni());
@@ -714,6 +756,7 @@ sealed class Netmetar : ApplicationContext, IStanje
         akcijaPauza.CheckedChanged += (_, _) => { if (akcijaPauza.Checked != Pauza) Dugme("ss"); };
         stavkaPodesavanja = new ToolStripMenuItem(null, null, (_, _) => OtvoriPodesavanja());
         stavkaIzvoz = new ToolStripMenuItem(null, null, (_, _) => IzveziPeriod());
+        stavkaPrekidi = new ToolStripMenuItem(null, null, (_, _) => OtvoriPrekide());
         stavkaPomoc = new ToolStripMenuItem(null, null, (_, _) => OtvoriPomoc());
         stavkaIzlaz = new ToolStripMenuItem(null, null, (_, _) => Izlaz());
         meni.Items.Add(stavkaOtvori);
@@ -721,6 +764,7 @@ sealed class Netmetar : ApplicationContext, IStanje
         meni.Items.Add(akcijaPauza);
         meni.Items.Add(stavkaPodesavanja);
         meni.Items.Add(stavkaIzvoz);
+        meni.Items.Add(stavkaPrekidi);
         meni.Items.Add(stavkaPomoc);
         meni.Items.Add(new ToolStripSeparator());
         meni.Items.Add(stavkaIzlaz);
@@ -927,6 +971,7 @@ sealed class Netmetar : ApplicationContext, IStanje
         akcijaPauza.Text = Jez.T("Pauziraj merenje", "Pause metering");
         stavkaPodesavanja.Text = Jez.T("Podešavanja…", "Settings…");
         stavkaIzvoz.Text = Jez.T("Izvezi period u CSV…", "Export the period to CSV…");
+        stavkaPrekidi.Text = Jez.T("Prekidi", "Outages");
         stavkaPomoc.Text = Jez.T("Pomoć", "Help");
         stavkaIzlaz.Text = Jez.T("Izlaz", "Exit");
     }
@@ -1033,7 +1078,7 @@ sealed class Netmetar : ApplicationContext, IStanje
         Tik();
         pracenje.Osvezi(Pauza);
         int w = 980, h = GlavniProzor.VisinaZa(w);
-        foreach (var r in new[] { "uzivo", "dan", "ned", "mes", "mesdani", "programi" })
+        foreach (var r in new[] { "uzivo", "dan", "ned", "mes", "mesdani", "programi", "prekidi" })
         {
             glavni.Rezim = r;
             using var bmp = new Bitmap(w, h);
@@ -1041,6 +1086,15 @@ sealed class Netmetar : ApplicationContext, IStanje
             bmp.Save(Path.Combine(folder, $"glavni_{r}.png"), ImageFormat.Png);
         }
         using (var m = mini.Slika()) m.Save(Path.Combine(folder, "mini.png"), ImageFormat.Png);
+        using (var dlg = new PodesavanjaDijalog(p, merac.Imena, ikona) { StartPosition = FormStartPosition.Manual, Location = new Point(-10000, -10000), ShowInTaskbar = false })
+        {
+            dlg.Show();
+            Application.DoEvents();
+            using var slika = new Bitmap(dlg.Width, dlg.Height);
+            dlg.DrawToBitmap(slika, new Rectangle(0, 0, dlg.Width, dlg.Height));
+            slika.Save(Path.Combine(folder, "podesavanja.png"), ImageFormat.Png);
+            dlg.Close();
+        }
         using (var d = new OProgramuDijalog(ikona, w))
         using (var slika = d.Slika()) slika.Save(Path.Combine(folder, "o_programu.png"), ImageFormat.Png);
         // the connections dialog, for the program with the most connections (with its traffic today, if known)

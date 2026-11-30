@@ -10,6 +10,7 @@ sealed class Podesavanja
     public bool MiniPrikaz { get; set; } = true;
     public int[] MiniPozicija { get; set; }   // [x, y]
     public int MiniProvidnost { get; set; } = 40;   // percent: 0, 20, 40 or 60
+    public Dictionary<string, int> CuvarPragovi { get; set; } = [];   // the Watch: lowest upload in kbit/s per program, 0 = only the connection
     public string[] CuvaniProgrami { get; set; } = [];   // the Watch: display names of the programs that must stay online
     public int[] Prozor { get; set; }         // [x, y, w, h]
     public bool Vpn { get; set; }             // count VPN adapters too (traffic would be counted twice)
@@ -68,6 +69,7 @@ sealed class Podesavanja
         p.DanReseta = Math.Clamp(p.DanReseta, 1, 31);
         p.MiniProvidnost = Math.Clamp(p.MiniProvidnost, 0, 60);
         p.CuvaniProgrami ??= [];
+        p.CuvarPragovi ??= [];
         Jez.En = p.Jezik == "en";
         return p;
     }

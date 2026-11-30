@@ -37,6 +37,13 @@ static class Izmene
     public static readonly Unos[] Spisak = Numerisi(
     [
         new("30.11.2026",
+        [
+            "Čuvar prepoznaje tih stream (upload) | Watch spots a silent stream (upload)",
+            "Dnevnik padova interneta | A log of internet outages",
+            "Ekran PREKIDI za 30 dana (taster P) | OUTAGES screen for 30 days (P key)",
+        ],
+        []),
+        new("30.11.2026",
         [],
         [
             "Bez lokalnog slušanja na spisku | No local-only listeners on the list",

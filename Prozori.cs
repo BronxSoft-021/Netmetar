@@ -41,7 +41,9 @@ interface IStanje
     long PrenosSekundi { get; }
     IReadOnlyCollection<(double d, double u)> Grafikon { get; }
     List<RedPrograma> Programi { get; }
-    string UPrekidu { get; }
+    string Uzbuna { get; }
+    bool BezInterneta { get; }
+    List<Prekid> Prekidi { get; }
     long Danas { get; }
     long Nedelja { get; }
     long Mesec { get; }
@@ -286,6 +288,8 @@ sealed class GlavniProzor : Form
             if (dugmadR[i].Contains(t)) return Kljucevi[i];
         if (Rezim == "uzivo" && ProgramiR.Contains(t)) return "programi";
         if (Rezim == "programi" && ProgramiNaslovR.Contains(t)) return "programi";
+        // the WATCH heading opens the outages
+        if (Rezim == "programi" && t.X >= CuvarX - 12 && t.X < 1125 && t.Y >= 314 && t.Y < 344) return "prekidi";
         if (Rezim == "programi" && t.X >= CuvarX - 12 && t.X < 1125 && t.Y >= 344 && t.Y < 344 + ProgramiRedova * 37)
         {
             int red = programiPrvi + (int)((t.Y - 344) / 37);
@@ -356,6 +360,20 @@ sealed class GlavniProzor : Form
     /// <summary>Back to the newest day when the screen is opened again.</summary>
     public void VratiIstorijuNaPocetak() => istorijaPrvi = 0;
 
+    int prekidiPrvi;
+
+    /// <summary>The newest outage first when the screen is opened.</summary>
+    public void VratiPrekideNaPocetak() => prekidiPrvi = 0;
+
+    void PomeriPrekide(int redova)
+    {
+        int maks = Math.Max(0, s.Prekidi.Count - ProgramiRedova);
+        int novo = Math.Clamp(prekidiPrvi + redova, 0, maks);
+        if (novo == prekidiPrvi) return;
+        prekidiPrvi = novo;
+        Osvezi();
+    }
+
     protected override void OnMouseWheel(MouseEventArgs e)
     {
         // Ctrl + wheel: the window grows or shrinks to the next crisp size
@@ -366,6 +384,7 @@ sealed class GlavniProzor : Form
         }
         if (Rezim == "programi") PomeriPrograme(-Math.Sign(e.Delta));
         else if (Rezim == "mesdani") PomeriIstoriju(-Math.Sign(e.Delta));
+        else if (Rezim == "prekidi") PomeriPrekide(-Math.Sign(e.Delta));
         base.OnMouseWheel(e);
     }
 
@@ -387,6 +406,7 @@ sealed class GlavniProzor : Form
             Keys.N => "ned",
             Keys.M => "mes",
             Keys.Space => "ss",
+            Keys.P => "prekidi",
             _ => "",
         };
         if (k.Length > 0)
@@ -401,6 +421,8 @@ sealed class GlavniProzor : Form
         else if (Rezim == "programi" && e.KeyCode == Keys.Up) PomeriPrograme(-1);
         else if (Rezim == "mesdani" && e.KeyCode == Keys.Down) PomeriIstoriju(1);
         else if (Rezim == "mesdani" && e.KeyCode == Keys.Up) PomeriIstoriju(-1);
+        else if (Rezim == "prekidi" && e.KeyCode == Keys.Down) PomeriPrekide(1);
+        else if (Rezim == "prekidi" && e.KeyCode == Keys.Up) PomeriPrekide(-1);
         if (e.KeyCode == Keys.Escape && Rezim != "uzivo") { Rezim = "uzivo"; Osvezi(); }
         base.OnKeyDown(e);
     }
@@ -455,15 +477,18 @@ sealed class GlavniProzor : Form
         g.DrawImage(pozadina, new Rectangle(0, 0, w, h));
         g.CompositingMode = CompositingMode.SourceOver;
         var c = new Crtac(g, sk, ox, oy);
+        bool bezNeta = Rezim == "uzivo" && s.BezInterneta;
         var desno = Rezim == "uzivo"
-            ? (s.Pauza ? Jez.T("‖ PAUZA", "‖ PAUSED") : Jez.T("● MERI", "● METERING"))
-              + (s.VezaBrzina > 0 ? $" · {Link(s.VezaBrzina)}" : "") + $" · RESET {s.DanReseta}."
-            : Rezim == "programi" ? Jez.T("PROGRAMI · NA INTERNETU", "PROGRAMS · ONLINE") : s.Istorija(Rezim).Kuciste;
+            ? (s.Pauza ? Jez.T("‖ PAUZA", "‖ PAUSED") : bezNeta ? Jez.T("● BEZ INTERNETA", "● NO INTERNET") : Jez.T("● MERI", "● METERING"))
+              + (s.VezaBrzina > 0 && !bezNeta ? $" · {Link(s.VezaBrzina)}" : "") + $" · RESET {s.DanReseta}."
+            : Rezim == "programi" ? Jez.T("PROGRAMI · NA INTERNETU", "PROGRAMS · ONLINE")
+            : Rezim == "prekidi" ? Jez.T("PREKIDI · 30 DANA", "OUTAGES · 30 DAYS") : s.Istorija(Rezim).Kuciste;
         // a link that got slower than it was (a bad cable drops 1 Gbit to 100 Mbit) turns the text red
         bool sporija = Rezim == "uzivo" && s.VezaBrzina > 0 && s.VezaBrzina < s.VezaNajveca;
-        c.Tekst(1018, 50, desno, Crtac.Obican(13, 120), sporija ? Crtac.Uzbuna : Crtac.NatpisKucista, 'd');
+        c.Tekst(1018, 50, desno, Crtac.Obican(13, 120), sporija || bezNeta ? Crtac.Uzbuna : Crtac.NatpisKucista, 'd');
         if (Rezim == "uzivo") CrtajUzivo(c);
         else if (Rezim == "programi") CrtajPrograme(c);
+        else if (Rezim == "prekidi") CrtajPrekide(c);
         else CrtajIstoriju(c);
     }
 
@@ -616,7 +641,72 @@ sealed class GlavniProzor : Form
         }
 
         c.Crta(69, 1117, 625);
-        c.Tekst(69, 676, Jez.T("NASLOV ILI ESC: NAZAD  ·  TOČKIĆ MIŠA: POMERANJE  ·  KRUG: ČUVAR", "TITLE OR ESC: BACK  ·  MOUSE WHEEL: SCROLL  ·  CIRCLE: WATCH"), Crtac.F14(16, true), Crtac.Priguseno);
+        c.Tekst(69, 676, Jez.T("NASLOV ILI ESC: NAZAD  ·  TOČKIĆ: POMERANJE  ·  KRUG: ČUVAR  ·  P: PREKIDI", "TITLE OR ESC: BACK  ·  WHEEL: SCROLL  ·  CIRCLE: WATCH  ·  P: OUTAGES"), Crtac.F14(16, true), Crtac.Priguseno);
+    }
+
+    static string NatpisVrste(string vrsta) => vrsta switch
+    {
+        Pracenje.VrstaTiho => Jez.T("TIHO", "SILENT"),
+        Pracenje.VrstaInternet => Jez.T("BEZ INTERNETA", "NO INTERNET"),
+        _ => Jez.T("BEZ VEZE", "NO LINK"),
+    };
+
+    static string TrajanjePrekida(long sekundi) => sekundi < 60 ? $"{Math.Max(0, sekundi)} S" : Format.Trajanje(sekundi);
+
+    /// <summary>All outages of the last 30 days: of the internet and of the watched programs (scrollable, newest first).</summary>
+    void CrtajPrekide(Crtac c)
+    {
+        var spisak = s.Prekidi;
+        var sada = DateTime.Now;
+        long Trajalo(Prekid r) => (long)(((r.Kraj ?? (r.Traje ? sada : r.Pocetak)) - r.Pocetak).TotalSeconds);
+        long ukupno = spisak.Sum(Trajalo);
+        c.Tekst(69, 121, Jez.T("POSLEDNJIH 30 DANA", "LAST 30 DAYS"), Crtac.F14(20), Crtac.Priguseno);
+        float sirina = c.Seg(79, 238, spisak.Count.ToString(), 3, 101);
+        c.Tekst(79 + sirina + 18, 234, Jez.T(spisak.Count == 1 ? "PREKID" : "PREKIDA", spisak.Count == 1 ? "OUTAGE" : "OUTAGES"), Crtac.Mono(30));
+        c.Tekst(1117, 121, Jez.T("UKUPNO TRAJANJE", "TOTAL TIME"), Crtac.F14(20), Crtac.Priguseno, 'd');
+        float sj = c.Tekst(1117, 234, "MIN", Crtac.Mono(30), null, 'd');
+        c.Seg(1117 - sj - 22, 238, (ukupno / 60).ToString(), 4, 101, desno: true);
+
+        c.Crta(69, 1117, 262);
+        c.Tekst(69, 303, Jez.T("SPISAK PREKIDA", "OUTAGE LIST"), Crtac.F14(20), Crtac.Priguseno);
+        var mali = Crtac.F14(15, true);
+        c.Tekst(79, 334, Jez.T("POČETAK", "START"), mali, Crtac.Priguseno);
+        c.Tekst(300, 334, Jez.T("ŠTA", "WHAT"), mali, Crtac.Priguseno);
+        c.Tekst(660, 334, Jez.T("VRSTA", "KIND"), mali, Crtac.Priguseno);
+        c.Tekst(1110, 334, Jez.T("TRAJANJE", "DURATION"), mali, Crtac.Priguseno, 'd');
+        c.Crta(69, 1117, 344, Crtac.LinijaReda, 1.5f);
+
+        if (spisak.Count == 0)
+            c.Tekst(79, 344 + 29, Jez.T("NEMA PREKIDA U POSLEDNJIH 30 DANA", "NO OUTAGES IN THE LAST 30 DAYS"), Crtac.F14(21, true), Crtac.Priguseno);
+        int maks = Math.Max(0, spisak.Count - ProgramiRedova);
+        prekidiPrvi = Math.Clamp(prekidiPrvi, 0, maks);
+        float y = 344;
+        for (int i = prekidiPrvi; i < Math.Min(spisak.Count, prekidiPrvi + ProgramiRedova); i++)
+        {
+            var r = spisak[i];
+            float osnova = y + 29;
+            Color? boja = r.Traje ? Crtac.Uzbuna : null;
+            c.Tekst(79, osnova, $"{r.Pocetak:dd.MM HH:mm}", Crtac.F14T(21, true), boja);
+            var fp = Crtac.F14(21, true);
+            float sir = fp.Sirina(r.Sta);
+            if (sir > 340) fp = Crtac.F14(21 * 340 / sir, true);   // a very long name is shrunk, never cut
+            c.Tekst(300, osnova, r.Sta, fp, boja);
+            c.Tekst(660, osnova, NatpisVrste(r.Vrsta), Crtac.F14T(19, true), r.Traje ? Crtac.Uzbuna : Crtac.Priguseno);
+            // without an end and not lasting: the program was closed during the outage, its end is not known
+            var trajanje = r.Traje ? $"{Jez.T("TRAJE", "ONGOING")} · {TrajanjePrekida(Trajalo(r))}"
+                : r.Kraj == null ? "?" : TrajanjePrekida(Trajalo(r));
+            c.Tekst(1110, osnova, trajanje, Crtac.F14T(19, true), boja, 'd');
+            y += 37;
+            c.Crta(69, 1117, y, Crtac.LinijaReda, 1.5f);
+        }
+        if (maks > 0)
+        {
+            float vis = ProgramiRedova * 37, ruc = Math.Max(24, vis * ProgramiRedova / spisak.Count);
+            c.Pravougaonik(new RectangleF(1128, 344 + (vis - ruc) * prekidiPrvi / maks, 4, ruc), Crtac.Priguseno);
+        }
+
+        c.Crta(69, 1117, 625);
+        c.Tekst(69, 676, Jez.T("P ILI ESC: NAZAD  ·  TOČKIĆ MIŠA: POMERANJE", "P OR ESC: BACK  ·  MOUSE WHEEL: SCROLL"), Crtac.F14(16, true), Crtac.Priguseno);
     }
 
     /// <summary>"1 GBIT", "2.5 GBIT", "100 MBIT": the speed the adapter negotiated with the switch.</summary>
@@ -871,9 +961,9 @@ sealed class MiniProzor : Form
         c.Strelica(Kolone[1] + 34, 31, 10, false);
         c.Tekst(Kolone[0] + 67, 37, down.jedinica.ToUpperInvariant(), Crtac.F14(13), null, 'c');
         c.Tekst(Kolone[1] + 67, 37, up.jedinica.ToUpperInvariant(), Crtac.F14(13), null, 'c');
-        if (s.UPrekidu is string prekid)
+        if (s.Uzbuna is string uzbuna)
         {
-            var natpis = $"{Jez.T("PREKID", "DOWN")}: {prekid}".ToUpperInvariant();
+            var natpis = uzbuna.ToUpperInvariant();
             var fp = Crtac.F14(13);
             float sirina = fp.Sirina(natpis);
             if (sirina > 180) fp = Crtac.F14(13 * 180 / sirina);
@@ -920,6 +1010,7 @@ sealed class PodesavanjaDijalog : Form
     readonly ComboBox jezik = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100 };
     readonly ComboBox providnost = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100 };
     static readonly int[] Providnosti = [0, 20, 40, 60];
+    readonly Dictionary<string, NumericUpDown> pragovi = [];
     readonly bool biloTacna;
 
     /// <summary>True when the switch for exact traffic was changed (the program then starts or stops the helper).</summary>
@@ -982,6 +1073,20 @@ sealed class PodesavanjaDijalog : Form
         }
         lay.Controls.Add(Napomena(Jez.T("Saobraćaj kroz VPN prolazi i kroz mrežnu karticu, pa bi se sa VPN adapterom brojao dva puta.", "Traffic through a VPN also passes through the network card, so with the VPN adapter it would be counted twice.")));
         lay.Controls.Add(Napomena(Jez.T("Tačna potrošnja traži mali pomoćni program sa pravima administratora; Windows pita jednom, posle se pokreće sam. Bez njega se vidi koliko programa ima veza, ali ne i koliko koji troši.", "Exact traffic needs a small helper with administrator rights; Windows asks once, later it starts by itself. Without it you see how many connections a program has, but not how much it uses.")));
+        lay.Controls.Add(new Label { Text = Jez.T("Čuvar - najmanji upload (kbit/s, 0 = samo veza):", "Watch - lowest upload (kbit/s, 0 = connection only):"), AutoSize = true, Margin = new Padding(0, 10, 0, 0) });
+        if (p.CuvaniProgrami.Length == 0)
+            lay.Controls.Add(Napomena(Jez.T("Nijedan program nije pod Čuvarom. Uključuje se klikom na krug na spisku programa.", "No program is watched. Click the circle on the program list to watch one.")));
+        foreach (var ime in p.CuvaniProgrami)
+        {
+            var broj = new NumericUpDown { Minimum = 0, Maximum = 100_000, Increment = 16, Width = 80, Value = Math.Clamp(p.CuvarPragovi.GetValueOrDefault(ime), 0, 100_000) };
+            pragovi[ime] = broj;
+            var redPraga = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(12, 2, 0, 0) };
+            redPraga.Controls.Add(new Label { Text = ime, AutoSize = true, MinimumSize = new Size(170, 0), Margin = new Padding(0, 6, 8, 0) });
+            redPraga.Controls.Add(broj);
+            redPraga.Controls.Add(new Label { Text = "kbit/s", AutoSize = true, Margin = new Padding(6, 6, 0, 0) });
+            lay.Controls.Add(redPraga);
+        }
+        lay.Controls.Add(Napomena(Jez.T("Za program koji emituje (npr. Radioboss): ako je povezan, a duže od 20 sekundi šalje manje od ovoga, to je TIHO - stream je na vezi, ali bez zvuka. Radi samo uz tačnu potrošnju.", "For a broadcasting program (e.g. Radioboss): if it is connected but sends less than this for more than 20 seconds, that is SILENT - the stream is connected but carries no sound. Works only with exact traffic.")));
         var lista = string.Join(", ", adapteri);
         lay.Controls.Add(Napomena(Jez.T("Mere se: ", "Measured: ") + (lista.Length > 0 ? lista : Jez.T("nijedan adapter nije pronađen", "no adapter found"))));
         var folder = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 6, 0, 0) };
@@ -1026,6 +1131,7 @@ sealed class PodesavanjaDijalog : Form
         p.MiniProvidnost = Providnosti[Math.Max(0, providnost.SelectedIndex)];
         p.Vpn = vpn.Checked;
         p.TacnaPotrosnja = tacna.Checked;
+        foreach (var (ime, broj) in pragovi) p.CuvarPragovi[ime] = (int)broj.Value;
         p.JedinicaBrzine = jedinica.SelectedItem?.ToString() switch { "KB/s" => "KB/s", "Mbit/s" => "Mbit/s", _ => "MB/s" };
         p.Jezik = jezik.SelectedIndex == 1 ? "en" : "sr";
     }

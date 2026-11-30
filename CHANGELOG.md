@@ -1,5 +1,15 @@
 # BronxSoft Netmetar — Changelog
 
+## v0.64.48-beta — 2026-11-30
+
+### Added
+- Watch threshold per program (`cuvar_pragovi`, kbit/s, set in Options): with exact traffic running, a watched program that is connected but uploads less than its threshold (5-second average) for more than 20 seconds is SILENT (`tiho`) - a stream that is connected but carries no sound. The current upload is shown next to a watched program that has a threshold.
+- Internet outages: `Pracenje` asks Windows' Network List Manager (`IsConnectedToInternet`, COM) every 3 seconds; more than 10 seconds without internet is an outage (`Internet`, kind `internet`), shown as NO INTERNET in the header, on the mini display and in the tray tooltip. Netmetar still sends nothing itself. While the internet is down, watched programs are not recorded. A test run switches the internet "off" with a file `bez_interneta` in the test folder, and `NETMETAR_SNIMCI=<folder>` saves the screens every 5 seconds without showing a window; `--snimak` also saves the Options dialog.
+- OUTAGES screen (P key, a click on the WATCH heading, or the tray menu): every outage of the last 30 days with start, what, kind and duration, the count and the total time at the top; an ongoing one is red.
+
+### Changed
+- `prekidi` got a `vrsta` column (`veza`, `tiho`, `internet`; old rows count as `veza`).
+
 ## v0.61.48-beta — 2026-11-30
 
 ### Changed
