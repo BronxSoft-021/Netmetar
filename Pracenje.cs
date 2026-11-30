@@ -102,6 +102,17 @@ sealed class Pracenje
         Slozi();
     }
 
+    /// <summary>After Options: programs taken off the Watch there are dropped here too (an open outage is closed).</summary>
+    public void UskladiCuvane()
+    {
+        foreach (var ime in cuvani.Keys.Where(x => !p.CuvaniProgrami.Contains(x)).ToList())
+        {
+            Zatvori(cuvani[ime]);
+            cuvani.Remove(ime);
+        }
+        Slozi();
+    }
+
     /// <summary>One second of exact traffic from the meter: the upload of the watched programs (a missing program sent nothing).</summary>
     public void Protok(Dictionary<string, (long d, long u)> sek)
     {

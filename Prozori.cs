@@ -1157,6 +1157,7 @@ sealed class PodesavanjaDijalog : Form
     readonly ComboBox providnost = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100 };
     static readonly int[] Providnosti = [0, 20, 40, 60];
     readonly Dictionary<string, NumericUpDown> pragovi = [];
+    readonly HashSet<string> uklonjeni = [];   // taken off the Watch with the Remove button; applied on Save
     readonly NumericUpDown limit = new() { Minimum = 0, Maximum = 1_000_000, Increment = 100, Width = 90 };
     readonly ComboBox polje = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
     static readonly string[] Polja = ["danas", "mesec", "cuvar"];
@@ -1243,6 +1244,13 @@ sealed class PodesavanjaDijalog : Form
             redPraga.Controls.Add(new Label { Text = ime, AutoSize = true, MinimumSize = new Size(170, 0), Margin = new Padding(0, 6, 8, 0) });
             redPraga.Controls.Add(broj);
             redPraga.Controls.Add(new Label { Text = "kbit/s", AutoSize = true, Margin = new Padding(6, 6, 0, 0) });
+            var ukloni = new Button { Text = Jez.T("Ukloni", "Remove"), AutoSize = true, Margin = new Padding(14, 2, 0, 0) };
+            ukloni.Click += (_, _) =>
+            {
+                uklonjeni.Add(ime);
+                redPraga.Visible = false;   // the dialog shrinks by itself (AutoSize); Cancel keeps the program watched
+            };
+            redPraga.Controls.Add(ukloni);
             lay.Controls.Add(redPraga);
         }
         lay.Controls.Add(Napomena(Jez.T("Za program koji emituje (npr. Radioboss): ako je povezan, a duže od 20 sekundi šalje manje od ovoga, to je TIHO - stream je na vezi, ali bez zvuka. Radi samo uz tačnu potrošnju.", "For a broadcasting program (e.g. Radioboss): if it is connected but sends less than this for more than 20 seconds, that is SILENT - the stream is connected but carries no sound. Works only with exact traffic.")));
@@ -1291,6 +1299,11 @@ sealed class PodesavanjaDijalog : Form
         p.Vpn = vpn.Checked;
         p.TacnaPotrosnja = tacna.Checked;
         foreach (var (ime, broj) in pragovi) p.CuvarPragovi[ime] = (int)broj.Value;
+        if (uklonjeni.Count > 0)
+        {
+            p.CuvaniProgrami = [.. p.CuvaniProgrami.Where(x => !uklonjeni.Contains(x))];
+            foreach (var ime in uklonjeni) p.CuvarPragovi.Remove(ime);
+        }
         p.MesecniLimitGb = (int)limit.Value;
         p.MiniPolje = Polja[Math.Max(0, polje.SelectedIndex)];
         p.JedinicaBrzine = jedinica.SelectedItem?.ToString() switch { "KB/s" => "KB/s", "Mbit/s" => "Mbit/s", _ => "MB/s" };

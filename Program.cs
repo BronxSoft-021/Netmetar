@@ -989,7 +989,7 @@ sealed class Netmetar : ApplicationContext, IStanje
         int stariDan = p.DanReseta;
         dlg.Upisi(p);
         Jez.En = p.Jezik == "en";
-        pracenje.Slozi();
+        pracenje.UskladiCuvane();
         istorija.Clear();
         najviseKes.Clear();
         PrevediMeni();

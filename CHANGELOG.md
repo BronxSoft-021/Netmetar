@@ -1,5 +1,10 @@
 # BronxSoft Netmetar — Changelog
 
+## v0.69.49-beta — 2026-11-30
+
+### Changed
+- Options: every watched program has a Remove button next to its threshold. It hides the row and takes effect on Save (`Pracenje.UskladiCuvane` drops the program and closes an open outage); Cancel keeps it watched.
+
 ## v0.69.48-beta — 2026-11-30
 
 ### Added

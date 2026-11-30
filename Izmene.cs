@@ -37,6 +37,11 @@ static class Izmene
     public static readonly Unos[] Spisak = Numerisi(
     [
         new("30.11.2026",
+        [],
+        [
+            "Dugme Ukloni za Čuvara u Opcijama | Remove button for the Watch in Options",
+        ]),
+        new("30.11.2026",
         [
             "Mesečni limit sa trakom (Opcije) | Monthly limit with a bar (Options)",
             "Ko je pojeo internet (T u istoriji) | Who ate the internet (T in history)",
