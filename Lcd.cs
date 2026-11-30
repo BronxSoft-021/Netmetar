@@ -101,6 +101,7 @@ sealed class Crtac
     public static readonly Color Linija = Color.FromArgb(38, 238, 244, 240);
     public static readonly Color LinijaReda = Color.FromArgb(26, 238, 244, 240);
     public static readonly Color NatpisKucista = Color.FromArgb(0x5a, 0x58, 0x52);
+    public static readonly Color Upozorenje = Color.FromArgb(0xff, 0xb8, 0x4d);  // getting close: the monthly limit above 80 %, a slower link
     public static readonly Color Uzbuna = Color.FromArgb(0xff, 0x6e, 0x5e);   // only for an outage of a watched program
 
     static readonly PrivateFontCollection fontovi = new();
@@ -608,6 +609,12 @@ static class Format
         double g = Math.Max(0, bajtova / 1e9);
         return g < 10 ? PrviKojiStane(g, mesta, "F2", "F1", "F0") : PrviKojiStane(g, mesta, "F1", "F0");
     }
+
+    /// <summary>"1 GBIT", "2.5 GBIT", "100 MBIT": the speed of a link.</summary>
+    public static string Link(ulong b) => b >= 1_000_000_000
+        ? (b / 1e9).ToString("0.#") + " GBIT"
+        : b >= 1_000_000 ? (b / 1e6).ToString("0") + " MBIT"
+        : (b / 1e3).ToString("0") + " KBIT";
 
     /// <summary>Time for the program list: "< 1 MIN", "12 MIN", "6 H 12 MIN".</summary>
     public static string Trajanje(long sekundi)

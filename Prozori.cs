@@ -44,6 +44,11 @@ interface IStanje
     string Uzbuna { get; }
     bool BezInterneta { get; }
     List<Prekid> Prekidi { get; }
+    int MesecniLimitGb { get; }
+    string MiniPolje { get; }
+    (string ime, double? kbit) CuvarProtok { get; }
+    string WiFiNatpis { get; }
+    List<(string ime, long d, long u)> NajviseProgrami(string rezim);
     long Danas { get; }
     long Nedelja { get; }
     long Mesec { get; }
@@ -288,6 +293,7 @@ sealed class GlavniProzor : Form
             if (dugmadR[i].Contains(t)) return Kljucevi[i];
         if (Rezim == "uzivo" && ProgramiR.Contains(t)) return "programi";
         if (Rezim == "programi" && ProgramiNaslovR.Contains(t)) return "programi";
+        if (UIstoriji && t.X >= 60 && t.X < 760 && t.Y >= 278 && t.Y < 316) return "najvise";
         // the WATCH heading opens the outages
         if (Rezim == "programi" && t.X >= CuvarX - 12 && t.X < 1125 && t.Y >= 314 && t.Y < 344) return "prekidi";
         if (Rezim == "programi" && t.X >= CuvarX - 12 && t.X < 1125 && t.Y >= 344 && t.Y < 344 + ProgramiRedova * 37)
@@ -326,6 +332,7 @@ sealed class GlavniProzor : Form
             else if (k == "oprogramu") TraziOProgramu?.Invoke();
             else if (k == "pomoc") TraziPomoc?.Invoke();
             else if (k == "programi") { Rezim = Rezim == "programi" ? "uzivo" : "programi"; programiPrvi = 0; }
+            else if (k == "najvise") IstorijaProgrami = !IstorijaProgrami;
             else if (k.StartsWith("cuvar:")) TraziCuvanje?.Invoke(k["cuvar:".Length..]);
             else if (k.StartsWith("veze:")) TraziVeze?.Invoke(k["veze:".Length..]);
             else if (k == "min") WindowState = FormWindowState.Minimized;
@@ -362,6 +369,10 @@ sealed class GlavniProzor : Form
 
     int prekidiPrvi;
 
+    /// <summary>The history table shows the programs that used the most instead of the days (T or a click on the table heading).</summary>
+    public bool IstorijaProgrami;
+    bool UIstoriji => Rezim is "dan" or "ned" or "mes" or "mesdani";
+
     /// <summary>The newest outage first when the screen is opened.</summary>
     public void VratiPrekideNaPocetak() => prekidiPrvi = 0;
 
@@ -383,7 +394,7 @@ sealed class GlavniProzor : Form
             return;
         }
         if (Rezim == "programi") PomeriPrograme(-Math.Sign(e.Delta));
-        else if (Rezim == "mesdani") PomeriIstoriju(-Math.Sign(e.Delta));
+        else if (Rezim == "mesdani" && !IstorijaProgrami) PomeriIstoriju(-Math.Sign(e.Delta));
         else if (Rezim == "prekidi") PomeriPrekide(-Math.Sign(e.Delta));
         base.OnMouseWheel(e);
     }
@@ -409,6 +420,14 @@ sealed class GlavniProzor : Form
             Keys.P => "prekidi",
             _ => "",
         };
+        if (e.KeyCode == Keys.T && UIstoriji)
+        {
+            IstorijaProgrami = !IstorijaProgrami;
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            Osvezi();
+            return;
+        }
         if (k.Length > 0)
         {
             e.Handled = true;
@@ -539,7 +558,14 @@ sealed class GlavniProzor : Form
         Grafikon(c, new RectangleF(70, 252, 373, 68), false);
         Maksimum(c, 70, 337, s.MaxDown, s.MaxDownKada, false);
         // upload
-        c.Tekst(743, 123, "UPLOAD", Crtac.F14(20));
+        float sirinaUp = c.Tekst(743, 123, "UPLOAD", Crtac.F14(20));
+        if (s.WiFiNatpis is string wifi)
+        {
+            var fw = Crtac.F14(16);
+            float sw = fw.Sirina(wifi), mesto = 1117 - (743 + sirinaUp + 16);
+            if (sw > mesto) fw = Crtac.F14(16 * mesto / sw);   // a long network name is shrunk, never cut
+            c.Tekst(743 + sirinaUp + 16, 123, wifi, fw, Crtac.Priguseno);
+        }
         c.Strelica(758, 205, 30, false);
         var up = Format.BrzinaPrikaz(s.BrzinaUp, s.JedinicaBrzine);
         c.Seg(1022, 233, s.Pauza ? "" : up.vrednost, 3, 96, desno: true);
@@ -556,6 +582,16 @@ sealed class GlavniProzor : Form
             c.Tekst(x, 386, kolone[i].Item1, Crtac.F14(20), Crtac.Priguseno);
             float sirina = c.Seg(x, 466, Format.Gb(kolone[i].Item2), 4, 64);
             c.Tekst(x + sirina + 16, 464, "GB", Crtac.Mono(22));
+        }
+        // the monthly limit: how much of it is used, as a percentage and a thin bar; amber from 80 %, red over it
+        if (s.MesecniLimitGb > 0)
+        {
+            double udeo = s.Mesec / (s.MesecniLimitGb * 1e9);
+            var boja = BojaLimita(udeo);
+            c.Tekst(1117, 386, $"{udeo * 100:0} %", Crtac.F14T(18), boja, 'd');   // the limit itself is in Options; the label has no room for it
+            var traka = new RectangleF(783, 476, 334, 5);
+            c.Pravougaonik(traka, Color.FromArgb(20, 238, 244, 240));
+            c.Pravougaonik(new RectangleF(traka.Left, traka.Top, (float)(traka.Width * Math.Min(1, udeo)), traka.Height), boja);
         }
 
         c.Crta(69, 1117, 492);
@@ -644,6 +680,29 @@ sealed class GlavniProzor : Form
         c.Tekst(69, 676, Jez.T("NASLOV ILI ESC: NAZAD  ·  TOČKIĆ: POMERANJE  ·  KRUG: ČUVAR  ·  P: PREKIDI", "TITLE OR ESC: BACK  ·  WHEEL: SCROLL  ·  CIRCLE: WATCH  ·  P: OUTAGES"), Crtac.F14(16, true), Crtac.Priguseno);
     }
 
+    public static Color BojaLimita(double udeo) => udeo >= 1 ? Crtac.Uzbuna : udeo >= 0.8 ? Crtac.Upozorenje : Crtac.Priguseno;
+
+    /// <summary>What a change of the link was, from the code in the database (language-neutral).</summary>
+    static string OpisPromene(string opis)
+    {
+        if (opis == "iskljucen") return Jez.T("ISKLJUČEN", "DISCONNECTED");
+        if (opis?.StartsWith("povezan:") == true)
+        {
+            ulong.TryParse(opis["povezan:".Length..], out var b);
+            return Jez.T("POVEZAN", "CONNECTED") + (b > 0 ? " · " + Format.Link(b) : "");
+        }
+        var d = opis?.StartsWith("brzina:") == true ? opis["brzina:".Length..].Split('>') : [];
+        if (d.Length == 2 && ulong.TryParse(d[0], out var bilo) && ulong.TryParse(d[1], out var sada))
+            return Jez.T($"{Format.Link(bilo)} NA {Format.Link(sada)}", $"{Format.Link(bilo)} TO {Format.Link(sada)}");
+        return Jez.T("PROMENA", "CHANGE");
+    }
+
+    static bool Sporija(string opis)
+    {
+        var d = opis?.StartsWith("brzina:") == true ? opis["brzina:".Length..].Split('>') : [];
+        return d.Length == 2 && ulong.TryParse(d[0], out var bilo) && ulong.TryParse(d[1], out var sada) && sada < bilo;
+    }
+
     static string NatpisVrste(string vrsta) => vrsta switch
     {
         Pracenje.VrstaTiho => Jez.T("TIHO", "SILENT"),
@@ -659,16 +718,17 @@ sealed class GlavniProzor : Form
         var spisak = s.Prekidi;
         var sada = DateTime.Now;
         long Trajalo(Prekid r) => (long)(((r.Kraj ?? (r.Traje ? sada : r.Pocetak)) - r.Pocetak).TotalSeconds);
-        long ukupno = spisak.Sum(Trajalo);
+        var pravi = spisak.Where(r => r.Vrsta != Pracenje.VrstaMreza).ToList();   // changes of the link are listed, but are not outages
+        long ukupno = pravi.Sum(Trajalo);
         c.Tekst(69, 121, Jez.T("POSLEDNJIH 30 DANA", "LAST 30 DAYS"), Crtac.F14(20), Crtac.Priguseno);
-        float sirina = c.Seg(79, 238, spisak.Count.ToString(), 3, 101);
-        c.Tekst(79 + sirina + 18, 234, Jez.T(spisak.Count == 1 ? "PREKID" : "PREKIDA", spisak.Count == 1 ? "OUTAGE" : "OUTAGES"), Crtac.Mono(30));
+        float sirina = c.Seg(79, 238, pravi.Count.ToString(), 3, 101);
+        c.Tekst(79 + sirina + 18, 234, Jez.T(pravi.Count == 1 ? "PREKID" : "PREKIDA", pravi.Count == 1 ? "OUTAGE" : "OUTAGES"), Crtac.Mono(30));
         c.Tekst(1117, 121, Jez.T("UKUPNO TRAJANJE", "TOTAL TIME"), Crtac.F14(20), Crtac.Priguseno, 'd');
         float sj = c.Tekst(1117, 234, "MIN", Crtac.Mono(30), null, 'd');
         c.Seg(1117 - sj - 22, 238, (ukupno / 60).ToString(), 4, 101, desno: true);
 
         c.Crta(69, 1117, 262);
-        c.Tekst(69, 303, Jez.T("SPISAK PREKIDA", "OUTAGE LIST"), Crtac.F14(20), Crtac.Priguseno);
+        c.Tekst(69, 303, Jez.T("SPISAK PREKIDA I PROMENA VEZE", "OUTAGES AND LINK CHANGES"), Crtac.F14(20), Crtac.Priguseno);
         var mali = Crtac.F14(15, true);
         c.Tekst(79, 334, Jez.T("POČETAK", "START"), mali, Crtac.Priguseno);
         c.Tekst(300, 334, Jez.T("ŠTA", "WHAT"), mali, Crtac.Priguseno);
@@ -685,6 +745,18 @@ sealed class GlavniProzor : Form
         {
             var r = spisak[i];
             float osnova = y + 29;
+            if (r.Vrsta == Pracenje.VrstaMreza)
+            {
+                // a change of the link: a moment, without a duration; a slower link is amber
+                var bojaP = Sporija(r.Opis) || r.Opis == "iskljucen" ? Crtac.Upozorenje : Crtac.Priguseno;
+                c.Tekst(79, osnova, $"{r.Pocetak:dd.MM HH:mm}", Crtac.F14T(21, true), Crtac.Priguseno);
+                c.Tekst(300, osnova, r.Sta, Crtac.F14(21, true), Crtac.Priguseno);
+                c.Tekst(660, osnova, OpisPromene(r.Opis), Crtac.F14T(19, true), bojaP);
+                c.Tekst(1110, osnova, "-", Crtac.F14T(19, true), Crtac.Priguseno, 'd');
+                y += 37;
+                c.Crta(69, 1117, y, Crtac.LinijaReda, 1.5f);
+                continue;
+            }
             Color? boja = r.Traje ? Crtac.Uzbuna : null;
             c.Tekst(79, osnova, $"{r.Pocetak:dd.MM HH:mm}", Crtac.F14T(21, true), boja);
             var fp = Crtac.F14(21, true);
@@ -707,6 +779,47 @@ sealed class GlavniProzor : Form
 
         c.Crta(69, 1117, 625);
         c.Tekst(69, 676, Jez.T("P ILI ESC: NAZAD  ·  TOČKIĆ MIŠA: POMERANJE", "P OR ESC: BACK  ·  MOUSE WHEEL: SCROLL"), Crtac.F14(16, true), Crtac.Priguseno);
+    }
+
+    /// <summary>"Who ate the internet": the programs that used the most in the period of this history screen (exact traffic).</summary>
+    void CrtajNajvise(Crtac c)
+    {
+        var period = Rezim switch { "dan" => Jez.T("DANAS", "TODAY"), "ned" => Jez.T("OVA NEDELJA", "THIS WEEK"), _ => Jez.T("OVAJ PERIOD", "THIS PERIOD") };
+        c.Tekst(69, 303, $"{Jez.T("KO JE POJEO INTERNET", "WHO ATE THE INTERNET")} · {period}", Crtac.F14(20), Crtac.Priguseno);
+        c.Tekst(1117, 303, Jez.T("T: NAZAD", "T: BACK"), Crtac.F14(15, true), Crtac.Priguseno, 'd');
+        var mali = Crtac.F14(15, true);
+        c.Tekst(79, 334, "PROGRAM", mali, Crtac.Priguseno);
+        c.Tekst(560, 334, "DOWN", mali, Crtac.Priguseno, 'd');
+        c.Tekst(680, 334, "UP", mali, Crtac.Priguseno, 'd');
+        c.Tekst(820, 334, Jez.T("UKUPNO GB", "TOTAL GB"), mali, Crtac.Priguseno, 'd');
+        c.Crta(69, 1117, 344, Crtac.LinijaReda, 1.5f);
+        var spisak = s.NajviseProgrami(Rezim);
+        if (spisak.Count == 0)
+        {
+            c.Tekst(79, 344 + 29, Jez.T("NEMA PODATAKA PO PROGRAMIMA", "NO DATA PER PROGRAM"), Crtac.F14(21, true), Crtac.Priguseno);
+            c.Tekst(79, 344 + 66, Jez.T("TREBA TAČNA POTROŠNJA PO PROGRAMU (OPCIJE)", "EXACT TRAFFIC PER PROGRAM IS NEEDED (OPTIONS)"), Crtac.F14(17, true), Crtac.Priguseno);
+            return;
+        }
+        var red = Crtac.F14(21, true);
+        double najvise = Math.Max(1, spisak.Max(x => x.d + x.u));
+        float y = 344;
+        foreach (var (ime, d, u) in spisak)
+        {
+            float osnova = y + 29;
+            c.IkonaPrograma(ime, null, new RectangleF(79, y + 6, 26, 26));
+            var fp = Crtac.F14(21, true);
+            float sir = fp.Sirina(ime);
+            if (sir > 300) fp = Crtac.F14(21 * 300 / sir, true);   // a very long name is shrunk, never cut
+            c.Tekst(115, osnova, ime, fp);
+            c.Tekst(560, osnova, Format.GbTabela(d), red, null, 'd');
+            c.Tekst(680, osnova, Format.GbTabela(u), red, null, 'd');
+            c.Tekst(820, osnova, Format.GbTabela(d + u), red, null, 'd');
+            var traka = new RectangleF(850, y + 11, 267, 15);
+            c.Pravougaonik(traka, Color.FromArgb(20, 238, 244, 240));
+            c.Pravougaonik(new RectangleF(traka.Left, traka.Top, (float)(traka.Width * (d + u) / najvise), traka.Height), Color.FromArgb(215, 238, 244, 240));
+            y += 37;
+            c.Crta(69, 1117, y, Crtac.LinijaReda, 1.5f);
+        }
     }
 
     /// <summary>"1 GBIT", "2.5 GBIT", "100 MBIT": the speed the adapter negotiated with the switch.</summary>
@@ -761,7 +874,14 @@ sealed class GlavniProzor : Form
         c.Seg(1117 - sj - 22, 238, h.DesnoVrednost, h.DesnoMesta, 101, desno: true);
 
         c.Crta(69, 1117, 262);
+        if (IstorijaProgrami)
+        {
+            CrtajNajvise(c);
+            CrtajDole(c, h);
+            return;
+        }
         c.Tekst(69, 303, h.TabelaNaslov, Crtac.F14(20), Crtac.Priguseno);
+        if (!h.DaniPerioda) c.Tekst(1117, 303, Jez.T("T: PROGRAMI", "T: PROGRAMS"), Crtac.F14(15, true), Crtac.Priguseno, 'd');
         var mali = Crtac.F14(15, true);
         c.Tekst(79, 334, h.Kolona, mali, Crtac.Priguseno);
         c.Tekst(420, 334, "DOWN", mali, Crtac.Priguseno, 'd');
@@ -797,6 +917,12 @@ sealed class GlavniProzor : Form
             c.Pravougaonik(new RectangleF(1128, 344 + (vis - ruc) * istorijaPrvi / maks, 4, ruc), Crtac.Priguseno);
         }
 
+        CrtajDole(c, h);
+    }
+
+    /// <summary>The row of totals under the history table.</summary>
+    static void CrtajDole(Crtac c, Istorija h)
+    {
         c.Crta(69, 1117, 625);
         // Donja statistika: ravnomerne kolone, naslovi i vrednosti centrirani.
         const float sirinaDole = (1117 - 69) / 4f;
@@ -957,22 +1083,42 @@ sealed class MiniProzor : Form
         var down = Format.BrzinaPrikaz(s.BrzinaDown, s.JedinicaBrzine);
         var up = Format.BrzinaPrikaz(s.BrzinaUp, s.JedinicaBrzine);
         // top row: labels centered in the columns, as on the approved mockup
-        c.Strelica(Kolone[0] + 34, 31, 10, true);
-        c.Strelica(Kolone[1] + 34, 31, 10, false);
-        c.Tekst(Kolone[0] + 67, 37, down.jedinica.ToUpperInvariant(), Crtac.F14(13), null, 'c');
-        c.Tekst(Kolone[1] + 67, 37, up.jedinica.ToUpperInvariant(), Crtac.F14(13), null, 'c');
-        if (s.Uzbuna is string uzbuna)
-        {
-            var natpis = uzbuna.ToUpperInvariant();
-            var fp = Crtac.F14(13);
-            float sirina = fp.Sirina(natpis);
-            if (sirina > 180) fp = Crtac.F14(13 * 180 / sirina);
-            c.Tekst(Kolone[2] + 67, 37, natpis, fp, Crtac.Uzbuna, 'c');
-        }
-        else c.Tekst(Kolone[2] + 67, 37, Jez.T("DANAS GB", "TODAY GB"), Crtac.F14(13), Crtac.Priguseno, 'c');
+        // the arrow stands just left of the unit, so a long unit (MBIT/S) does not run into it
+        float sd = c.Tekst(Kolone[0] + 72, 37, down.jedinica.ToUpperInvariant(), Crtac.F14(13), null, 'c');
+        float su = c.Tekst(Kolone[1] + 72, 37, up.jedinica.ToUpperInvariant(), Crtac.F14(13), null, 'c');
+        c.Strelica(Kolone[0] + 72 - sd / 2 - 10, 31, 10, true);
+        c.Strelica(Kolone[1] + 72 - su / 2 - 10, 31, 10, false);
+        // the third field is chosen in Options; an outage replaces its label
+        var (natpis, boja, vrednost) = TrecePolje();
+        if (s.Uzbuna is string uzbuna) (natpis, boja) = (uzbuna.ToUpperInvariant(), Crtac.Uzbuna);
+        var fp = Crtac.F14(13);
+        float sirina = fp.Sirina(natpis);
+        if (sirina > 180) fp = Crtac.F14(13 * 180 / sirina);
+        c.Tekst(Kolone[2] + 67, 37, natpis, fp, boja, 'c');
         c.Seg(Kolone[0], 94, s.Pauza ? "" : down.vrednost, 3, 44);
         c.Seg(Kolone[1], 94, s.Pauza ? "" : up.vrednost, 3, 44);
-        c.Seg(Kolone[2], 94, Format.Gb(s.Danas), 4, 44);
+        c.Seg(Kolone[2], 94, vrednost, 4, 44);
+    }
+
+    /// <summary>Label, its colour and the number of the third field: today, the billing month (with the limit) or the watched upload.</summary>
+    (string natpis, Color boja, string vrednost) TrecePolje()
+    {
+        switch (s.MiniPolje)
+        {
+            case "mesec":
+                if (s.MesecniLimitGb > 0)
+                {
+                    double udeo = s.Mesec / (s.MesecniLimitGb * 1e9);
+                    return ($"{Jez.T("MESEC", "MONTH")} · {udeo * 100:0} %", GlavniProzor.BojaLimita(udeo), Format.Gb(s.Mesec));
+                }
+                return (Jez.T("MESEC GB", "MONTH GB"), Crtac.Priguseno, Format.Gb(s.Mesec));
+            case "cuvar":
+                var (ime, kbit) = s.CuvarProtok;
+                if (ime == null) return (Jez.T("NIŠTA POD ČUVAROM", "NOTHING WATCHED"), Crtac.Priguseno, "");
+                return ($"▲ {ime.ToUpperInvariant()} KBIT/S", Crtac.Priguseno, kbit is double k ? Math.Min(9999, Math.Round(k)).ToString("0") : "");
+            default:
+                return (Jez.T("DANAS GB", "TODAY GB"), Crtac.Priguseno, Format.Gb(s.Danas));
+        }
     }
 
     public void Osvezi()
@@ -1011,6 +1157,9 @@ sealed class PodesavanjaDijalog : Form
     readonly ComboBox providnost = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100 };
     static readonly int[] Providnosti = [0, 20, 40, 60];
     readonly Dictionary<string, NumericUpDown> pragovi = [];
+    readonly NumericUpDown limit = new() { Minimum = 0, Maximum = 1_000_000, Increment = 100, Width = 90 };
+    readonly ComboBox polje = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
+    static readonly string[] Polja = ["danas", "mesec", "cuvar"];
     readonly bool biloTacna;
 
     /// <summary>True when the switch for exact traffic was changed (the program then starts or stops the helper).</summary>
@@ -1043,6 +1192,9 @@ sealed class PodesavanjaDijalog : Form
         jezik.SelectedIndex = p.Jezik == "en" ? 1 : 0;
         providnost.Items.AddRange([.. Providnosti.Select(x => (object)$"{x} %")]);
         providnost.SelectedIndex = Math.Max(0, Array.IndexOf(Providnosti, p.MiniProvidnost));
+        limit.Value = Math.Clamp(p.MesecniLimitGb, 0, 1_000_000);
+        polje.Items.AddRange([Jez.T("Danas GB", "Today GB"), Jez.T("Mesec GB (i % limita)", "Month GB (and % of the limit)"), Jez.T("Upload programa pod Čuvarom", "Upload of the watched program")]);
+        polje.SelectedIndex = Math.Max(0, Array.IndexOf(Polja, p.MiniPolje));
 
         var lay = new FlowLayoutPanel
         {
@@ -1055,6 +1207,10 @@ sealed class PodesavanjaDijalog : Form
         red.Controls.Add(dan);
         lay.Controls.Add(red);
         lay.Controls.Add(Napomena(Jez.T("Period traje od tog dana do dana pre sledećeg resetovanja. Ako mesec nema taj dan (npr. 31. u novembru), reset je poslednjeg dana u mesecu. Stari periodi ostaju u istoriji.", "The period runs from that day until the day before the next reset. If a month has no such day (e.g. the 31st in November), the reset is on the last day of the month. Old periods stay in the history.")));
+        var redLimit = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 0) };
+        redLimit.Controls.Add(new Label { Text = Jez.T("Mesečni limit (GB, 0 = bez limita):", "Monthly limit (GB, 0 = no limit):"), AutoSize = true, Margin = new Padding(0, 6, 8, 0) });
+        redLimit.Controls.Add(limit);
+        lay.Controls.Add(redLimit);
         var redJedinica = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 0) };
         redJedinica.Controls.Add(new Label { Text = Jez.T("Jedinica brzine:", "Speed unit:"), AutoSize = true, Margin = new Padding(0, 6, 8, 0) });
         redJedinica.Controls.Add(jedinica);
@@ -1066,7 +1222,10 @@ sealed class PodesavanjaDijalog : Form
         var redProvidnost = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         redProvidnost.Controls.Add(new Label { Text = Jez.T("Providnost mini prikaza:", "Mini display transparency:"), AutoSize = true, Margin = new Padding(0, 6, 8, 0) });
         redProvidnost.Controls.Add(providnost);
-        foreach (var c in new Control[] { start, mini, redProvidnost, vpn, tacna })
+        var redPolje = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        redPolje.Controls.Add(new Label { Text = Jez.T("Treće polje mini prikaza:", "Third field of the mini display:"), AutoSize = true, Margin = new Padding(0, 6, 8, 0) });
+        redPolje.Controls.Add(polje);
+        foreach (var c in new Control[] { start, mini, redProvidnost, redPolje, vpn, tacna })
         {
             c.Margin = new Padding(0, 4, 0, 0);
             lay.Controls.Add(c);
@@ -1132,6 +1291,8 @@ sealed class PodesavanjaDijalog : Form
         p.Vpn = vpn.Checked;
         p.TacnaPotrosnja = tacna.Checked;
         foreach (var (ime, broj) in pragovi) p.CuvarPragovi[ime] = (int)broj.Value;
+        p.MesecniLimitGb = (int)limit.Value;
+        p.MiniPolje = Polja[Math.Max(0, polje.SelectedIndex)];
         p.JedinicaBrzine = jedinica.SelectedItem?.ToString() switch { "KB/s" => "KB/s", "Mbit/s" => "Mbit/s", _ => "MB/s" };
         p.Jezik = jezik.SelectedIndex == 1 ? "en" : "sr";
     }

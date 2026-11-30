@@ -9,7 +9,7 @@ enum Cuvanje { Ne, Radi, Prekid, Ugasen }
 sealed record RedPrograma(string Ime, int Veza, string Putanja, long Sekundi, Cuvanje Cuvar, string Napomena, bool Slusa);
 
 /// <summary>One outage for the OUTAGES screen. Kraj is null while it lasts, or when the program was closed during it.</summary>
-sealed record Prekid(string Sta, string Vrsta, DateTime Pocetak, DateTime? Kraj, bool Traje);
+sealed record Prekid(string Sta, string Vrsta, DateTime Pocetak, DateTime? Kraj, bool Traje, string Opis);
 
 sealed class Pracenje
 {
@@ -20,7 +20,8 @@ sealed class Pracenje
     const int Budjenje = 15_000;        // a longer gap between two readings = the computer was asleep
     const int Uzoraka = 5;              // upload is judged on the average of the last five seconds, single seconds jump
 
-    public const string VrstaVeza = "veza", VrstaTiho = "tiho", VrstaInternet = "internet";
+    public const string VrstaVeza = "veza", VrstaTiho = "tiho", VrstaInternet = "internet", VrstaMreza = "mreza";
+    const int Smiri = 5000;              // a change of the link counts when it has stayed for this long (no flapping)
     public const string ImeInterneta = "Internet";
 
     sealed class Cuvani
@@ -127,7 +128,7 @@ sealed class Pracenje
         }
     }
 
-    public void Osvezi(bool pauza)
+    public void Osvezi(bool pauza, List<Merenje.Adapter> kartice)
     {
         long sada = Environment.TickCount64, proteklo = sada - poslednje;
         bool budjenje = proteklo > Budjenje;
@@ -154,6 +155,7 @@ sealed class Pracenje
                 }
         }
         ProveriInternet(sada, budjenje);
+        ProveriKartice(kartice, sada);
         Prati(sada, budjenje);
         Slozi();
     }
@@ -203,6 +205,57 @@ sealed class Pracenje
         try { netPrekidId = baza.PocniPrekid(ImeInterneta, netVidenoKada, VrstaInternet); }
         catch (Exception e) { Podesavanja.Log("Pad interneta nije upisan", e); }
         UcitajPrekide();
+    }
+
+    // ---- changes of the link ----
+
+    readonly Dictionary<string, (bool povezan, ulong brzina)> kartice = [];
+    readonly Dictionary<string, (bool povezan, ulong brzina, long od, DateTime kada)> kandidati = [];
+
+    /// <summary>A cable pulled out, a Wi-Fi connected, 1 Gbit dropped to 100 Mbit: written when the new state has stayed for 5 s.
+    /// A Wi-Fi speed changes all the time, so for Wi-Fi only connected / disconnected counts.</summary>
+    void ProveriKartice(List<Merenje.Adapter> sve, long sada)
+    {
+        foreach (var a in sve)
+        {
+            var novo = (a.Povezan, a.Povezan && !a.Bezicni ? a.Brzina : 0UL);
+            if (!kartice.TryGetValue(a.Ime, out var staro))
+            {
+                kartice[a.Ime] = novo;   // the first reading is only the start
+                continue;
+            }
+            if (staro == novo)
+            {
+                kandidati.Remove(a.Ime);
+                continue;
+            }
+            if (!kandidati.TryGetValue(a.Ime, out var k) || (k.povezan, k.brzina) != novo)
+            {
+                kandidati[a.Ime] = (novo.Item1, novo.Item2, sada, DateTime.Now);
+                continue;
+            }
+            if (sada - k.od < Smiri) continue;
+            string opis = !novo.Item1 ? "iskljucen"
+                : !staro.povezan ? $"povezan:{novo.Item2}"
+                : $"brzina:{staro.brzina}>{novo.Item2}";
+            try { baza.PromenaVeze(a.Ime, k.kada, opis); }
+            catch (Exception e) { Podesavanja.Log("Promena veze nije upisana", e); }
+            kartice[a.Ime] = novo;
+            kandidati.Remove(a.Ime);
+            UcitajPrekide();
+        }
+    }
+
+    /// <summary>The upload of the first watched program (one with a threshold first), for the mini display; kbit null = the meter says nothing.</summary>
+    public (string ime, double? kbit) CuvarProtok
+    {
+        get
+        {
+            long sada = Environment.TickCount64;
+            var izbor = cuvani.OrderByDescending(x => Prag(x.Key) > 0).FirstOrDefault();
+            if (izbor.Value == null) return (null, null);
+            return (izbor.Key, sada - izbor.Value.PoslednjiUzorak < 5000 ? izbor.Value.Kbit : null);
+        }
     }
 
     // ---- the Watch ----
@@ -284,7 +337,7 @@ sealed class Pracenje
         {
             var otvoreni = cuvani.Values.Where(c => c.PrekidId != 0).Select(c => c.PrekidId).Append(netPrekidId).ToHashSet();
             Prekidi = [.. baza.Prekidi(DateTime.Now.AddDays(-30))
-                .Select(r => new Prekid(r.program, r.vrsta, r.pocetak, r.kraj, r.kraj == null && otvoreni.Contains(r.id)))];
+                .Select(r => new Prekid(r.program, r.vrsta, r.pocetak, r.kraj, r.kraj == null && otvoreni.Contains(r.id), r.opis))];
         }
         catch (Exception e) { Podesavanja.Log("Prekidi nisu pročitani", e); }
     }

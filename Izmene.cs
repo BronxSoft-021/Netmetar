@@ -38,6 +38,15 @@ static class Izmene
     [
         new("30.11.2026",
         [
+            "Mesečni limit sa trakom (Opcije) | Monthly limit with a bar (Options)",
+            "Ko je pojeo internet (T u istoriji) | Who ate the internet (T in history)",
+            "Treće polje mini prikaza po izboru | Choose the third mini display field",
+            "Promene veze se beleže u PREKIDIMA | Link changes are logged in OUTAGES",
+            "Wi-Fi: jačina signala i ime mreže | Wi-Fi: signal strength and network",
+        ],
+        []),
+        new("30.11.2026",
+        [
             "Čuvar prepoznaje tih stream (upload) | Watch spots a silent stream (upload)",
             "Dnevnik padova interneta | A log of internet outages",
             "Ekran PREKIDI za 30 dana (taster P) | OUTAGES screen for 30 days (P key)",

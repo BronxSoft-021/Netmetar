@@ -250,6 +250,45 @@ sealed class Netmetar : ApplicationContext, IStanje
     public string Uzbuna => pracenje.Uzbuna;
     public bool BezInterneta => pracenje.BezInterneta;
     public List<Prekid> Prekidi => pracenje.Prekidi;
+    public int MesecniLimitGb => p.MesecniLimitGb;
+    public string MiniPolje => p.MiniPolje;
+    public (string ime, double? kbit) CuvarProtok => pracenje.CuvarProtok;
+    public string WiFiNatpis { get; private set; }
+
+    /// <summary>Wi-Fi name and signal, read every 5 s and only while a measured Wi-Fi adapter is connected.</summary>
+    void OsveziWiFi()
+    {
+        if (!merac.Kartice.Any(a => a.Bezicni && a.Povezan))
+        {
+            WiFiNatpis = null;
+            return;
+        }
+        var w = WiFi.Procitaj();
+        WiFiNatpis = "WI-FI" + (w is { Signal: >= 0 } ? $" {w.Signal} %" : "") + (string.IsNullOrEmpty(w?.Mreza) ? "" : $" · {w.Mreza}");
+    }
+
+    // per program bytes before today, per history screen: read from the database once a minute, today is added live
+    readonly Dictionary<string, Dictionary<string, (long d, long u)>> najviseKes = [];
+
+    /// <summary>"Who ate the internet": the programs that used the most in today / this week / this period (the meter's data).</summary>
+    public List<(string ime, long d, long u)> NajviseProgrami(string rezim)
+    {
+        if (!najviseKes.TryGetValue(rezim, out var zbir))
+        {
+            var od = rezim switch { "dan" => dan, "ned" => ned.pocetak, _ => period.pocetak };
+            try { zbir = od < dan ? baza.ProgramiBajtovi(od, dan.AddDays(-1)) : []; }
+            catch (Exception e) { Podesavanja.Log("Potrošnja programa nije pročitana", e); zbir = []; }
+            najviseKes[rezim] = zbir;
+        }
+        var sve = new Dictionary<string, (long d, long u)>(zbir);
+        foreach (var (ime, v) in bajtoviDanas)
+        {
+            var ima = sve.GetValueOrDefault(ime);
+            sve[ime] = (ima.d + v.d, ima.u + v.u);
+        }
+        return [.. sve.Where(x => x.Value.d + x.Value.u > 0).OrderByDescending(x => x.Value.d + x.Value.u).Take(7)
+            .Select(x => (x.Key, x.Value.d, x.Value.u))];
+    }
 
     static string KljucMinuta() => DateTime.Now.ToString("yyyy-MM-dd HH:mm");
 
@@ -389,7 +428,7 @@ sealed class Netmetar : ApplicationContext, IStanje
                 c[1] += u;
             }
             otkucaj++;
-            if (otkucaj % 3 == 1) pracenje.Osvezi(Pauza);   // also while hidden: the Watch and the time online never stop
+            if (otkucaj % 3 == 1) pracenje.Osvezi(Pauza, merac.Kartice);   // also while hidden: the Watch and the time online never stop
             if (glavni.Visible && glavni.WindowState != FormWindowState.Minimized) glavni.Osvezi();
             if (mini.Visible) mini.Osvezi();
             var down = Format.BrzinaPrikaz(BrzinaDown, JedinicaBrzine);
@@ -401,6 +440,7 @@ sealed class Netmetar : ApplicationContext, IStanje
             if (tray.Text != tekst) tray.Text = tekst;
 
             OsveziIkonuTray();
+            if (otkucaj % 5 == 2) OsveziWiFi();
             if (snimci != null && otkucaj % 5 == 0) SnimiTrenutak();
             if (Environment.GetEnvironmentVariable("NM_DIAG") == "1")
                 Podesavanja.Log($"diag down={BrzinaDown:F0} up={BrzinaUp:F0} link={merac.Brzina} pct={100.0 * 8 * (BrzinaDown + BrzinaUp) / Math.Max(1, merac.Brzina):F3}");
@@ -527,6 +567,7 @@ sealed class Netmetar : ApplicationContext, IStanje
             if (period.pocetak == default) period = Baza.PeriodZa(dan, p.DanReseta);
         }
         istorija.Clear();
+        najviseKes.Clear();
     }
 
     static long Zbir((long d, long u) x) => x.d + x.u;
@@ -730,7 +771,7 @@ sealed class Netmetar : ApplicationContext, IStanje
         if (!glavni.Visible)
         {
             glavni.Rezim = "uzivo";
-            pracenje.Osvezi(Pauza);
+            pracenje.Osvezi(Pauza, merac.Kartice);
         }
         if (glavni.WindowState == FormWindowState.Minimized) glavni.WindowState = FormWindowState.Normal;
         glavni.Show();
@@ -950,6 +991,7 @@ sealed class Netmetar : ApplicationContext, IStanje
         Jez.En = p.Jezik == "en";
         pracenje.Slozi();
         istorija.Clear();
+        najviseKes.Clear();
         PrevediMeni();
         merac.Vpn = p.Vpn;
         p.Sacuvaj();
@@ -1076,7 +1118,7 @@ sealed class Netmetar : ApplicationContext, IStanje
         Directory.CreateDirectory(folder);
         Thread.Sleep(1500);
         Tik();
-        pracenje.Osvezi(Pauza);
+        pracenje.Osvezi(Pauza, merac.Kartice);
         int w = 980, h = GlavniProzor.VisinaZa(w);
         foreach (var r in new[] { "uzivo", "dan", "ned", "mes", "mesdani", "programi", "prekidi" })
         {
@@ -1085,6 +1127,14 @@ sealed class Netmetar : ApplicationContext, IStanje
             using (var g = Graphics.FromImage(bmp)) glavni.Nacrtaj(g, w, h);
             bmp.Save(Path.Combine(folder, $"glavni_{r}.png"), ImageFormat.Png);
         }
+        glavni.Rezim = "mes";
+        glavni.IstorijaProgrami = true;
+        using (var bmp = new Bitmap(w, h))
+        {
+            using (var g = Graphics.FromImage(bmp)) glavni.Nacrtaj(g, w, h);
+            bmp.Save(Path.Combine(folder, "glavni_najvise.png"), ImageFormat.Png);
+        }
+        glavni.IstorijaProgrami = false;
         using (var m = mini.Slika()) m.Save(Path.Combine(folder, "mini.png"), ImageFormat.Png);
         using (var dlg = new PodesavanjaDijalog(p, merac.Imena, ikona) { StartPosition = FormStartPosition.Manual, Location = new Point(-10000, -10000), ShowInTaskbar = false })
         {

@@ -2,7 +2,7 @@
 
 **[Srpski](#srpski) · [English](#english)**
 
-![Netmetar](dizajn/1_glavni_prikaz.png)
+![Netmetar](docs/slike/uzivo_sr.png)
 
 ---
 
@@ -15,29 +15,46 @@ Program je na srpskom i engleskom (Opcije).
 
 ### Šta radi
 
-- Brzina preuzimanja i slanja uživo, jednom u sekundi, sa grafikonom poslednjih 30 sekundi i najvećom brzinom
-  danas (KB/s, MB/s ili Mbit/s).
-- Zbirovi za danas, ovu nedelju i obračunski mesec, sa danom resetovanja koji biraš sam i projekcijom do kraja
-  perioda.
-- Istorija po danima, nedeljama i obračunskim periodima, sa izvozom u CSV za Excel.
-- Programi koji su upravo na internetu, sa ikonicama, vremenom provedenim na mreži danas, portovima i vezama.
-  **Čuvar** javlja kad program pod nadzorom izgubi vezu.
-- Tačna potrošnja po programu preko pomoćnog programa (`BronxSoft Netmetar Merac.exe`, traži administratorska
-  prava jednom; uključuje se u Opcijama).
-- Mali prikaz iznad sata, ikonica pored sata i pokretanje sa Windowsom.
+- **Brzina uživo**: preuzimanje i slanje jednom u sekundi, grafikon poslednjih 30 sekundi i najveća brzina danas
+  (KB/s, MB/s ili Mbit/s). U zaglavlju su brzina linka i koliko je veze iskorišćeno; na Wi-Fi-ju i jačina
+  signala i ime mreže.
+- **Zbirovi**: danas, ova nedelja i obračunski mesec sa danom resetovanja koji biraš sam, projekcijom do kraja
+  perioda i **mesečnim limitom** (traka koja postaje narandžasta od 80 % i crvena preko limita).
+- **Istorija** po danima, nedeljama i obračunskim periodima, izvoz u CSV za Excel i **„ko je pojeo internet“**:
+  programi koji su najviše potrošili danas, ove nedelje ili u periodu.
+- **Programi na internetu** sa ikonicama, vremenom na mreži danas, portovima i vezama.
+- **Čuvar** pazi na program koji mora da ostane na vezi (npr. program za emitovanje): javlja kad izgubi vezu i
+  kad je povezan, a šalje manje nego što treba (**TIHO**, stream bez zvuka).
+- **Prekidi**: padovi interneta (pita se Windows, program ništa ne šalje), prekidi programa pod Čuvarom i promene
+  veze (izvučen kabl, pad sa 1 Gbit na 100 Mbit), sve za poslednjih 30 dana.
+- **Tačna potrošnja po programu** preko pomoćnog programa (`BronxSoft Netmetar Merac.exe`; traži administratorska
+  prava jednom, uključuje se u Opcijama).
+- **Mini prikaz** iznad sata (providan, treće polje po izboru), ikonica pored sata i pokretanje sa Windowsom.
 
 Program ne šalje ništa na internet; samo meri saobraćaj na ovom računaru.
 
-### Preuzimanje
+| Programi na internetu | Prekidi i promene veze |
+|---|---|
+| ![Programi](docs/slike/programi_sr.png) | ![Prekidi](docs/slike/prekidi_sr.png) |
+| **Ko je pojeo internet** (taster T u istoriji) | **Mini prikaz** iznad sata |
+| ![Ko je pojeo internet](docs/slike/najvise_sr.png) | ![Mini prikaz](docs/slike/mini_sr.png) |
 
-Gotov program je na strani [Releases](../../releases): raspakuj zip i pokreni `BronxSoft Netmetar.exe`.
+### Instalacija
+
+1. Na strani [Releases](../../releases) preuzmi najnoviji zip (`BronxSoft-Netmetar-…-win-x64.zip`).
+2. Raspakuj ga gde želiš, na primer u `C:\Programi\BronxSoft Netmetar\`, i pokreni `BronxSoft Netmetar.exe`.
+3. Program sam pita za [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) ako ga nema.
+   Pošto nije digitalno potpisan, Windows SmartScreen pri prvom pokretanju može da pita
+   („Više informacija“ → „Svejedno pokreni“).
+4. U **Opcijama** (dugme OPCIJE) podesi dan resetovanja obračunskog meseca, mesečni limit i jezik.
+   Pokretanje sa Windowsom je uključeno samo od sebe.
+5. Za potrošnju po programu uključi **Tačna potrošnja po programu**: Windows jednom pita za administratorska
+   prava, posle se pomoćni program pokreće sam.
 
 - Windows 10 ili 11, 64-bitni.
-- Treba [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (Windows ga ponudi pri
-  prvom pokretanju ako ga nema).
-- Program nije digitalno potpisan, pa Windows SmartScreen pri prvom pokretanju može da pita
-  („Više informacija“ → „Svejedno pokreni“).
-- Podaci programa (istorija i podešavanja) su u `%APPDATA%\BronxSoft Netmetar\`.
+- Podaci programa (istorija i podešavanja) su u `%APPDATA%\BronxSoft Netmetar\`. Za novu verziju samo zameni
+  fajlove u folderu programa; podaci ostaju.
+- Sva objašnjenja su u samom programu: dugme POMOĆ ili F1.
 
 ### Pravljenje iz koda
 
@@ -64,6 +81,8 @@ License 1.1; spisak je u [Licence.txt](Licence.txt).
 
 ## English
 
+![Netmetar](docs/slike/uzivo_en.png)
+
 A simple internet traffic meter for Windows in the look of an old LCD display, without a pile of options.
 The program speaks Serbian and English (Options).
 
@@ -71,29 +90,45 @@ The program speaks Serbian and English (Options).
 
 ### Features
 
-- Live download and upload speed, once a second, with a graph of the last 30 seconds and today's top speed
-  (KB/s, MB/s or Mbit/s).
-- Totals for today, this week and the billing month, with a reset day you choose and a projection to the end
-  of the period.
-- History by days, weeks and billing periods, with export to CSV for Excel.
-- The programs that are on the internet right now, with icons, time spent online today, ports and connections.
-  The **Watch** feature tells you when a watched program loses its connection.
-- Exact traffic per program through a small helper (`BronxSoft Netmetar Merac.exe`; it asks for administrator
+- **Live speed**: download and upload once a second, a graph of the last 30 seconds and today's top speed
+  (KB/s, MB/s or Mbit/s). The header shows the link speed and how much of the link is used; on Wi-Fi also the
+  signal strength and the network name.
+- **Totals**: today, this week and the billing month with a reset day you choose, a projection to the end of the
+  period and a **monthly limit** (a bar that turns orange from 80 % and red over the limit).
+- **History** by days, weeks and billing periods, export to CSV for Excel and **"who ate the internet"**: the
+  programs that used the most today, this week or in the period.
+- **Programs online** with icons, time online today, ports and connections.
+- **Watch** keeps an eye on a program that must stay online (e.g. a broadcasting program): it tells you when it
+  loses its connection and when it is connected but sends less than it should (**SILENT**, a stream without sound).
+- **Outages**: internet drops (Windows is asked, the program sends nothing), outages of watched programs and link
+  changes (cable pulled out, 1 Gbit dropping to 100 Mbit), all for the last 30 days.
+- **Exact traffic per program** through a small helper (`BronxSoft Netmetar Merac.exe`; it asks for administrator
   rights once and is turned on in Options).
-- A mini view above the clock, a tray icon and start with Windows.
+- **Mini display** above the clock (see-through, third field of your choice), a tray icon and start with Windows.
 
 The program sends nothing to the internet; it only measures the traffic on this computer.
 
-### Download
+| Programs online | Outages and link changes |
+|---|---|
+| ![Programs](docs/slike/programi_en.png) | ![Outages](docs/slike/prekidi_en.png) |
+| **Who ate the internet** (T key in the history) | **Mini display** above the clock |
+| ![Who ate the internet](docs/slike/najvise_en.png) | ![Mini display](docs/slike/mini_en.png) |
 
-The ready program is on the [Releases](../../releases) page: unzip it and run `BronxSoft Netmetar.exe`.
+### Installation
+
+1. Download the latest zip (`BronxSoft-Netmetar-…-win-x64.zip`) from the [Releases](../../releases) page.
+2. Unzip it wherever you like, for example to `C:\Programs\BronxSoft Netmetar\`, and run `BronxSoft Netmetar.exe`.
+3. The program asks for the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) if it is
+   missing. It is not code-signed, so Windows SmartScreen may ask on the first run ("More info" → "Run anyway").
+4. In **Options** (the OPTIONS button) set the reset day of the billing month, the monthly limit and the language.
+   Start with Windows is on by default.
+5. For traffic per program turn on **Exact traffic per program**: Windows asks for administrator rights once,
+   after that the helper starts by itself.
 
 - Windows 10 or 11, 64-bit.
-- Needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (Windows offers it on
-  the first run if it is missing).
-- The program is not code-signed, so Windows SmartScreen may ask on the first run
-  ("More info" → "Run anyway").
-- Program data (history and settings) is in `%APPDATA%\BronxSoft Netmetar\`.
+- Program data (history and settings) is in `%APPDATA%\BronxSoft Netmetar\`. For a new version just replace the
+  files in the program folder; the data stays.
+- Everything is explained in the program itself: the HELP button or F1.
 
 ### Building from source
 

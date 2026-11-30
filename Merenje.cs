@@ -52,8 +52,10 @@ static class Merenje
     static readonly int PomakBrzinaIn = (int)Marshal.OffsetOf<MIB_IF_ROW2>(nameof(MIB_IF_ROW2.ReceiveLinkSpeed));
     static readonly int PomakGreskeIn = (int)Marshal.OffsetOf<MIB_IF_ROW2>(nameof(MIB_IF_ROW2.InErrors));
     static readonly int PomakGreskeOut = (int)Marshal.OffsetOf<MIB_IF_ROW2>(nameof(MIB_IF_ROW2.OutErrors));
+    static readonly int PomakTip = (int)Marshal.OffsetOf<MIB_IF_ROW2>(nameof(MIB_IF_ROW2.Type));
+    static readonly int PomakStanje = (int)Marshal.OffsetOf<MIB_IF_ROW2>(nameof(MIB_IF_ROW2.MediaConnectState));
 
-    public record Adapter(ulong Luid, string Ime, ulong Primljeno, ulong Poslato, ulong Brzina, ulong Greske);
+    public record Adapter(ulong Luid, string Ime, ulong Primljeno, ulong Poslato, ulong Brzina, ulong Greske, bool Povezan, bool Bezicni);
 
     [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint pristup, bool nasledi, int pid);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
@@ -95,7 +97,9 @@ static class Merenje
                 if (izabrani.TryGetValue(luid, out var ime))
                     izlaz.Add(new Adapter(luid, ime, (ulong)Marshal.ReadInt64(red + PomakIn), (ulong)Marshal.ReadInt64(red + PomakOut),
                         Math.Max((ulong)Marshal.ReadInt64(red + PomakBrzina), (ulong)Marshal.ReadInt64(red + PomakBrzinaIn)),
-                        (ulong)Marshal.ReadInt64(red + PomakGreskeIn) + (ulong)Marshal.ReadInt64(red + PomakGreskeOut)));
+                        (ulong)Marshal.ReadInt64(red + PomakGreskeIn) + (ulong)Marshal.ReadInt64(red + PomakGreskeOut),
+                        Marshal.ReadInt32(red + PomakStanje) == 1,                 // MediaConnectStateConnected
+                        (uint)Marshal.ReadInt32(red + PomakTip) == 71));           // IF_TYPE_IEEE80211 = Wi-Fi
             }
         }
         finally { FreeMibTable(tabela); }
@@ -277,6 +281,7 @@ static class Merenje
     /// <summary>Programs with connections or with a listening port, sorted by the number of connections.</summary>
     public static List<VezaPrograma> ProgramiNaInternetu()
     {
+        if (Demo) return DemoProgrami();
         var poPid = new Dictionary<int, int>();
         var slusa = new HashSet<int>();
         try
@@ -303,6 +308,24 @@ static class Merenje
         foreach (var pid in slusa) Dodaj(pid, 0, true);
         return poImenu.OrderByDescending(x => x.Value).ThenBy(x => x.Key)
             .Select(x => new VezaPrograma(x.Key, x.Value, putanje.GetValueOrDefault(x.Key), slusaImena.Contains(x.Key))).ToList();
+    }
+
+    // Pictures for the README (test runs only): NETMETAR_DEMO=1 shows a made-up list instead of this computer's programs.
+    static readonly bool Demo = !string.IsNullOrEmpty(Podesavanja.TestFolder) && Environment.GetEnvironmentVariable("NETMETAR_DEMO") == "1";
+
+    static List<VezaPrograma> DemoProgrami()
+    {
+        static string Ako(string p) => File.Exists(p) ? p : null;
+        return
+        [
+            new("Microsoft Edge", 14, Ako(@"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"), false),
+            new("Radioboss", 2, Ako(@"C:\Program Files (x86)\RadioBOSS\radioboss.exe"), false),
+            new("Steam", 6, Ako(@"C:\Program Files (x86)\Steam\steam.exe"), true),
+            new("Windows", 5, null, true),
+            new("Viber", 4, Ako(Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Viber\Viber.exe")), false),
+            new("Explorer", 2, Ako(@"C:\Windows\explorer.exe"), false),
+            new("Spotify", 1, null, true),
+        ];
     }
 
     /// <summary>Listening ports and open connections of one program, for the connections dialog.</summary>
@@ -332,6 +355,8 @@ sealed class Merac
 {
     public bool Vpn;
     public List<string> Imena = [];
+    /// <summary>The measured adapters of the last reading (connected or not, speed, Wi-Fi), for the log of link changes.</summary>
+    public List<Merenje.Adapter> Kartice { get; private set; } = [];
     /// <summary>Speed of the fastest measured link right now (bits per second); 0 if Windows does not say.</summary>
     public ulong Brzina { get; private set; }
     /// <summary>The fastest link seen since the program started: a lower speed means the link got worse.</summary>
@@ -349,6 +374,7 @@ sealed class Merac
     {
         double sada = sat.Elapsed.TotalSeconds;
         var adapteri = Merenje.Adapteri(Vpn);
+        Kartice = adapteri;
         if (!adapteri.Select(a => a.Ime).SequenceEqual(Imena)) Imena = adapteri.Select(a => a.Ime).ToList();
         long down = 0, up = 0;
         ulong brzina = 0;

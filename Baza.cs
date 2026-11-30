@@ -77,6 +77,8 @@ sealed class Baza : IDisposable
         }
         // the kind of an outage arrived later too: veza (no connection), tiho (connected, but silent), internet; old rows are veza
         if (!Kolona("prekidi", "vrsta")) Izvrsi("ALTER TABLE prekidi ADD COLUMN vrsta TEXT");
+        // changes of the link (cable out, slower speed) are stored with the outages, with a short code saying what changed
+        if (!Kolona("prekidi", "opis")) Izvrsi("ALTER TABLE prekidi ADD COLUMN opis TEXT");
     }
 
     bool Kolona(string tabela, string ime)
@@ -209,10 +211,15 @@ sealed class Baza : IDisposable
     }
 
     /// <summary>Outages that began after od, newest first (a few hundred at most: the screen shows 30 days).</summary>
-    public List<(long id, string program, string vrsta, DateTime pocetak, DateTime? kraj)> Prekidi(DateTime od) =>
-        [.. Upit("SELECT id, program, COALESCE(vrsta, 'veza'), pocetak, kraj FROM prekidi WHERE pocetak >= ? ORDER BY pocetak DESC, id DESC LIMIT 500",
+    public List<(long id, string program, string vrsta, DateTime pocetak, DateTime? kraj, string opis)> Prekidi(DateTime od) =>
+        [.. Upit("SELECT id, program, COALESCE(vrsta, 'veza'), pocetak, kraj, opis FROM prekidi WHERE pocetak >= ? ORDER BY pocetak DESC, id DESC LIMIT 500",
                  od.ToString(VremePrekida))
-            .Select(r => ((long)r[0], (string)r[1], (string)r[2], DateTime.Parse((string)r[3]), r[4] is string k ? DateTime.Parse(k) : (DateTime?)null))];
+            .Select(r => ((long)r[0], (string)r[1], (string)r[2], DateTime.Parse((string)r[3]), r[4] is string k ? DateTime.Parse(k) : (DateTime?)null, r[5] as string))];
+
+    /// <summary>A change of the link at one moment (no duration): kind mreza, the adapter as the program, the code in opis.</summary>
+    public void PromenaVeze(string kartica, DateTime kada, string opis) =>
+        Upit("INSERT INTO prekidi (program, pocetak, kraj, vrsta, opis) VALUES (?, ?, ?, 'mreza', ?)",
+             kartica, kada.ToString(VremePrekida), kada.ToString(VremePrekida), opis);
 
     /// <summary>Fold minutes older than 90 days into whole days.</summary>
     public void Sazmi(DateOnly danas)
@@ -262,6 +269,12 @@ sealed class Baza : IDisposable
         Upit("SELECT program, sekundi FROM programi_dan WHERE dan = ?", D(dan)).ToDictionary(r => (string)r[0], r => (long)r[1]);
 
     /// <summary>Exact traffic per program on that day (from the meter).</summary>
+    /// <summary>Exact bytes per program from od to doDana, both inclusive (the meter's data).</summary>
+    public Dictionary<string, (long d, long u)> ProgramiBajtovi(DateOnly od, DateOnly doDana) =>
+        Upit("SELECT program, SUM(bajtova_down), SUM(bajtova_up) FROM programi_dan WHERE dan >= ? AND dan <= ? GROUP BY program",
+             D(od), D(doDana))
+            .ToDictionary(r => (string)r[0], r => ((long)r[1], (long)r[2]));
+
     public Dictionary<string, (long d, long u)> ProgramiDanaBajtovi(DateOnly dan) =>
         Upit("SELECT program, bajtova_down, bajtova_up FROM programi_dan WHERE dan = ?", D(dan))
             .ToDictionary(r => (string)r[0], r => ((long)r[1], (long)r[2]));

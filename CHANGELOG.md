@@ -1,5 +1,15 @@
 # BronxSoft Netmetar — Changelog
 
+## v0.69.48-beta — 2026-11-30
+
+### Added
+- Monthly limit (`mesecni_limit_gb`, Options, 0 = none): the MONTH column shows the used percentage and a thin bar, orange from 80 %, red over 100 %.
+- "Who ate the internet": in the history (DAY / WEEK / MONTH) the T key or a click on the table heading shows the seven programs that used the most today, this week or this period (`Baza.ProgramiBajtovi` for the days before today, today live from the meter).
+- Third field of the mini display (`mini_polje`): today GB, month GB with the limit percentage, or the current upload of the watched program in kbit/s.
+- Link changes in OUTAGES (kind `mreza`, code in the new `opis` column): cable out / in, Wi-Fi connected / lost, a lower link speed (amber). A change counts after 5 stable seconds; for Wi-Fi only connected / disconnected. They are listed but not counted as outages.
+- Wi-Fi: signal and network name next to UPLOAD (`WiFi.cs`, wlanapi, no admin rights); on newer Windows 11 only with location access, otherwise just WI-FI.
+- `--snimak` also saves `glavni_najvise.png`; `NETMETAR_DEMO=1` (test runs) shows a made-up program list for README pictures.
+
 ## v0.64.48-beta — 2026-11-30
 
 ### Added
