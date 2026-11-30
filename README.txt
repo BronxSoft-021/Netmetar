@@ -27,6 +27,7 @@ Pokretanje:
 Podaci: %APPDATA%\BronxSoft Netmetar\ (netmetar.db, podesavanja.json, greske.log)
 
 Verzije (broj se raÄuna iz istorije u Izmene.cs: 0.Y.Z, Y = sve novo, Z = sve dorade; nikad na nulu):
+- 0.61.48 beta  (30. 11. 2026) spisak programa: bez programa koji slušaju samo ovaj računar (127.0.0.1); services, wininit i spoolsv se zovu Windows
 - 0.61.46 beta  (16. 11. 2026) zum prozora (Ctrl+toÄkiÄ‡, dupli klik na zaglavlje, Ctrl+0), granice 700 px â€“ 2Ã— i zaÅ¡tita od izgubljenog prozora
 - 0.59.45 beta  (15. 11. 2026) taÄna potroÅ¡nja po programu: pomoÄ‡ni program (ETW, admin) + â–¼/â–² i DANAS GB u dijalogu veza
 - 0.57.45 beta  (15. 11. 2026) klik na program otvara njegove veze (portovi SLUÅ A + adrese); taÄka za program koji sluÅ¡a

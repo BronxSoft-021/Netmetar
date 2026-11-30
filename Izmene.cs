@@ -36,6 +36,12 @@ static class Izmene
 
     public static readonly Unos[] Spisak = Numerisi(
     [
+        new("30.11.2026",
+        [],
+        [
+            "Bez lokalnog slušanja na spisku | No local-only listeners on the list",
+            "Delovi Windowsa pod jednim imenom | Windows parts under one name",
+        ]),
         new("16.11.2026",
         [
             "Zum prozora: Ctrl+točkić i dupli klik | Window zoom: Ctrl+wheel and a double click",

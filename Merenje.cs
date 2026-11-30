@@ -108,7 +108,8 @@ static class Merenje
     {
         ["msedge"] = "Microsoft Edge", ["msedgewebview2"] = "Microsoft Edge", ["chrome"] = "Google Chrome", ["firefox"] = "Firefox",
         ["opera"] = "Opera", ["brave"] = "Brave", ["vivaldi"] = "Vivaldi", ["obs64"] = "OBS Studio", ["obs32"] = "OBS Studio",
-        ["svchost"] = "Windows", ["system"] = "Windows", ["lsass"] = "Windows", ["steamwebhelper"] = "Steam", ["steam"] = "Steam",
+        ["svchost"] = "Windows", ["system"] = "Windows", ["lsass"] = "Windows", ["services"] = "Windows",
+        ["wininit"] = "Windows", ["spoolsv"] = "Windows", ["steamwebhelper"] = "Steam", ["steam"] = "Steam",
         ["ms-teams"] = "Microsoft Teams", ["teams"] = "Microsoft Teams", ["searchhost"] = "Windows Search", ["onedrive"] = "OneDrive",
         ["ekrn"] = "ESET", ["egui"] = "ESET", ["msmpeng"] = "Windows Defender", ["viber"] = "Viber", ["spotify"] = "Spotify",
         ["discord"] = "Discord", ["qbittorrent"] = "qBittorrent", ["telegram"] = "Telegram", ["whatsapp"] = "WhatsApp",
@@ -192,6 +193,19 @@ static class Merenje
         return !(a == 127 || ip == 0 || (a == 169 && b == 254) || (a >= 224 && a <= 239));
     }
 
+    // A port open only on this computer (127.0.0.1, ::1) cannot be reached from the network: it is not "listening" for the list.
+    static bool Petlja4(uint ip) => (byte)ip == 127;
+
+    static bool Petlja6(ReadOnlySpan<byte> ip)
+    {
+        bool nula = true;
+        for (int i = 0; i < 10; i++) if (ip[i] != 0) nula = false;
+        if (!nula) return false;
+        if (ip[10] == 0xff && ip[11] == 0xff) return ip[12] == 127;   // ::ffff:127.x.x.x
+        for (int i = 10; i < 15; i++) if (ip[i] != 0) return false;
+        return ip[15] == 1;                                          // ::1
+    }
+
     static bool Spoljna6(ReadOnlySpan<byte> ip)
     {
         bool nula = true;
@@ -230,7 +244,7 @@ static class Merenje
                             uint* r = (uint*)(p + i * 24);
                             int pid = (int)r[5];
                             if (pid <= 0) continue;
-                            bool slusa = r[0] == LISTEN, veza = r[0] == ESTABLISHED && Spoljna4(r[3]);
+                            bool slusa = r[0] == LISTEN && !Petlja4(r[1]), veza = r[0] == ESTABLISHED && Spoljna4(r[3]);
                             if (!slusa && !veza) continue;
                             izlaz.Add(new TcpRed(pid, slusa, veza, Port(r[2]),
                                 veza && saAdresama ? new IPAddress(new ReadOnlySpan<byte>(r + 3, 4)).ToString() : null,
@@ -243,7 +257,7 @@ static class Merenje
                             uint stanje = *(uint*)(r + 48);
                             int pid = *(int*)(r + 52);
                             if (pid <= 0) continue;
-                            bool slusa = stanje == LISTEN, veza = stanje == ESTABLISHED && Spoljna6(new ReadOnlySpan<byte>(r + 24, 16));
+                            bool slusa = stanje == LISTEN && !Petlja6(new ReadOnlySpan<byte>(r, 16)), veza = stanje == ESTABLISHED && Spoljna6(new ReadOnlySpan<byte>(r + 24, 16));
                             if (!slusa && !veza) continue;
                             izlaz.Add(new TcpRed(pid, slusa, veza, Port(*(uint*)(r + 20)),
                                 veza && saAdresama ? new IPAddress(new ReadOnlySpan<byte>(r + 24, 16)).ToString() : null,

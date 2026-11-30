@@ -1,5 +1,11 @@
 # BronxSoft Netmetar — Changelog
 
+## v0.61.48-beta — 2026-11-30
+
+### Changed
+- A program that listens only on this computer (127.0.0.1, ::1, ::ffff:127.x) is no longer a listener: it gets no dot and no row of its own in ONLINE NOW, and its local ports are not in the connections dialog. Before, nine ASUS / Armoury Crate helpers showed up as if they were reachable from the internet. Listening on 0.0.0.0, :: or a network address still counts.
+- `services`, `wininit` and `spoolsv` are shown as Windows, like `svchost`, `System` and `lsass`.
+
 ## v0.61.46-beta — 2026-11-16
 
 ### Added
