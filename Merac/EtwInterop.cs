@@ -40,24 +40,15 @@ static partial class Etw
         public uint LoggerNameOffset;
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    struct EVENT_TRACE_LOGFILEW
-    {
-        [MarshalAs(UnmanagedType.LPWStr)] public string LoggerName;
-        [MarshalAs(UnmanagedType.LPWStr)] public string LogFileName;
-        public long CurrentTime;
-        public uint BuffersRead;
-        public uint ProcessTraceMode;
-        public IntPtr CurrentEvent;
-        public IntPtr LogfileHeader;
-        public IntPtr BufferCallback;
-        public uint BufferSize;
-        public uint Filled;
-        public uint EventsLost;
-        public IntPtr EventRecordCallback;
-        public uint IsKernelTrace;
-        public IntPtr Context;
-    }
+    // EVENT_TRACE_LOGFILEW (x64, 448 bytes) is written by offsets: LogFileName comes BEFORE LoggerName, and CurrentEvent
+    // (EVENT_TRACE, 88 bytes) and LogfileHeader (TRACE_LOGFILE_HEADER, 280 bytes) are whole structures inside it, not pointers.
+    // Until 0.1.2 this was a C# struct with the two names swapped and pointers in their place, so OpenTrace always failed.
+    const int VelicinaLogfile = 448;
+    const int PomakLoggerName = 8, PomakProcessTraceMode = 28, PomakEventRecordCallback = 424;
+
+    // EVENT_RECORD (x64): EVENT_HEADER 80 bytes (EventDescriptor.Id at 40), ETW_BUFFER_CONTEXT 4, ExtendedDataCount 2,
+    // UserDataLength 2 at 86, ExtendedData at 88, UserData at 96.
+    const int PomakId = 40, PomakDuzina = 86, PomakPodaci = 96;
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     delegate void DogadjajCallback(IntPtr zapis);
@@ -72,8 +63,8 @@ static partial class Etw
     static extern int EnableTraceEx2(ulong sesija, ref Guid provajder, uint kod, byte nivo,
         ulong kljucneReci, ulong sveKljucneReci, uint timeout, IntPtr parametri);
 
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    static extern ulong OpenTraceW(ref EVENT_TRACE_LOGFILEW fajl);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern ulong OpenTraceW(IntPtr fajl);
 
     [DllImport("advapi32.dll", SetLastError = true)]
     static extern int ProcessTrace(ulong[] handles, uint broj, IntPtr pocetak, IntPtr kraj);

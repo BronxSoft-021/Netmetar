@@ -9,3 +9,5 @@ dist/
 *.log
 .env
 CLAUDE.md
+dist-prenos/
+setup/

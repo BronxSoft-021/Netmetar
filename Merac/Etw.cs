@@ -66,7 +66,8 @@ static partial class Etw
                 return false;
             }
             var provajder = Provajder;   // a static readonly field cannot be passed by ref
-            rc = EnableTraceEx2(sesija, ref provajder, 1, 4, 0, 0, 0, IntPtr.Zero);
+            // level 4 (information), keywords IPv4 (0x10) and IPv6 (0x20)
+            rc = EnableTraceEx2(sesija, ref provajder, 1, 4, 0x30, 0, 0, IntPtr.Zero);
             if (rc != 0)
             {
                 greska = rc == 5 ? "nema administratorskih prava (5)" : $"EnableTraceEx2 {rc}";
@@ -74,16 +75,24 @@ static partial class Etw
                 return false;
             }
 
-            var fajl = new EVENT_TRACE_LOGFILEW
+            var fajl = Marshal.AllocHGlobal(VelicinaLogfile);
+            var imeSesije = Marshal.StringToHGlobalUni(Sesija);
+            try
             {
-                LoggerName = Sesija,
-                ProcessTraceMode = 0x00000100 | 0x00100000,   // real time + event records
-                EventRecordCallback = Marshal.GetFunctionPointerForDelegate(callback),
-            };
-            potrosac = OpenTraceW(ref fajl);
+                for (int i = 0; i < VelicinaLogfile; i++) Marshal.WriteByte(fajl, i, 0);
+                Marshal.WriteIntPtr(fajl, PomakLoggerName, imeSesije);
+                Marshal.WriteInt32(fajl, PomakProcessTraceMode, 0x00000100 | 0x10000000);   // real time + event records
+                Marshal.WriteIntPtr(fajl, PomakEventRecordCallback, Marshal.GetFunctionPointerForDelegate(callback));
+                potrosac = OpenTraceW(fajl);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(fajl);
+                Marshal.FreeHGlobal(imeSesije);
+            }
             if (potrosac == ulong.MaxValue)
             {
-                greska = "OpenTrace nije uspeo";
+                greska = $"OpenTrace nije uspeo ({Marshal.GetLastPInvokeError()})";
                 ControlTraceW(0, Sesija, svojstva, 1);
                 return false;
             }
@@ -146,7 +155,7 @@ static partial class Etw
     {
         try
         {
-            int id = Marshal.ReadInt16(zapis, 40);
+            int id = Marshal.ReadInt16(zapis, PomakId);
             bool salje = id is 10 or 26 or 42 or 58;
             bool prima = id is 11 or 27 or 43 or 59;
             if (!salje && !prima)
@@ -158,9 +167,9 @@ static partial class Etw
                 }
                 return;
             }
-            int duzina = (ushort)Marshal.ReadInt16(zapis, 94);
+            int duzina = (ushort)Marshal.ReadInt16(zapis, PomakDuzina);
             if (duzina < 8) return;
-            var podaci = Marshal.ReadIntPtr(zapis, 104);
+            var podaci = Marshal.ReadIntPtr(zapis, PomakPodaci);
             if (podaci == IntPtr.Zero) return;
             int pid = Marshal.ReadInt32(podaci);
             int velicina = Marshal.ReadInt32(podaci, 4);
@@ -168,7 +177,7 @@ static partial class Etw
             lock (tik)
             {
                 var v = tik.GetValueOrDefault(pid);
-                if (prima) v.u += velicina; else v.d += velicina;
+                if (prima) v.d += velicina; else v.u += velicina;   // received = download, sent = upload
                 tik[pid] = v;
             }
             if (debug && prijavljeno < 40)

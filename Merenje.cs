@@ -43,6 +43,7 @@ static class Merenje
 
     [DllImport("iphlpapi.dll")] static extern int GetIfTable2(out IntPtr tabela);
     [DllImport("iphlpapi.dll")] static extern void FreeMibTable(IntPtr tabela);
+    [DllImport("iphlpapi.dll")] static extern int GetIfEntry2(IntPtr red);
     [DllImport("iphlpapi.dll")] static extern uint GetExtendedTcpTable(IntPtr tabela, ref int velicina, bool sortirano, int af, int klasa, uint r);
 
     static readonly int VelicinaReda = Marshal.SizeOf<MIB_IF_ROW2>();
@@ -66,45 +67,54 @@ static class Merenje
     static long izabranoKada = -1_000_000;
     static bool izabranoVpn;
 
-    /// <summary>The adapters whose traffic is counted, with their counters.</summary>
+    // one row for GetIfEntry2, kept for the whole run: reading a counter then allocates nothing
+    static readonly IntPtr jedanRed = Marshal.AllocHGlobal(VelicinaReda);
+
+    /// <summary>The adapters whose traffic is counted, with their counters. Every second only those adapters are read
+    /// (GetIfEntry2); the whole table, with dozens of filter and virtual interfaces, only when the choice is renewed.</summary>
     public static List<Adapter> Adapteri(bool vpn)
     {
-        var izlaz = new List<Adapter>();
-        if (GetIfTable2(out var tabela) != 0) return izlaz;
+        long sada = Environment.TickCount64;
+        if (sada - izabranoKada > 30_000 || vpn != izabranoVpn) Izaberi(vpn, sada);
+        var izlaz = new List<Adapter>(izabrani.Count);
+        foreach (var (luid, ime) in izabrani)
+        {
+            Marshal.WriteInt64(jedanRed, (long)luid);   // InterfaceLuid; the index stays 0, so the LUID is used
+            Marshal.WriteInt32(jedanRed + 8, 0);
+            if (GetIfEntry2(jedanRed) != 0) continue;   // the adapter is gone: the next choice drops it
+            izlaz.Add(Procitaj(luid, ime, jedanRed));
+        }
+        return izlaz;
+    }
+
+    /// <summary>Which adapters count, by LUID (adapters come and go: Wi-Fi, VPN); names are read here only, they allocate.</summary>
+    static void Izaberi(bool vpn, long sada)
+    {
+        if (GetIfTable2(out var tabela) != 0) return;
         try
         {
             int n = Marshal.ReadInt32(tabela);
-            long sada = Environment.TickCount64;
-            if (sada - izabranoKada > 30_000 || vpn != izabranoVpn)
-            {
-                // adapters come and go (Wi-Fi, VPN)
-                var novi = new Dictionary<ulong, string>();
-                for (int i = 0; i < n; i++)
-                {
-                    var r = Marshal.PtrToStructure<MIB_IF_ROW2>(tabela + 8 + i * VelicinaReda);
-                    if ((r.Flags & 2) != 0) continue; // filter layers repeat the same counters
-                    var tekst = $"{r.Alias} {r.Description}".ToLowerInvariant();
-                    if (Virtuelni.Any(tekst.Contains)) continue;
-                    bool hardver = (r.Flags & 1) != 0;
-                    if (Vpn.Any(tekst.Contains) ? vpn : hardver) novi[r.InterfaceLuid] = r.Alias;
-                }
-                (izabrani, izabranoKada, izabranoVpn) = (novi, sada, vpn);
-            }
+            var novi = new Dictionary<ulong, string>();
             for (int i = 0; i < n; i++)
             {
-                var red = tabela + 8 + i * VelicinaReda;
-                ulong luid = (ulong)Marshal.ReadInt64(red);
-                if (izabrani.TryGetValue(luid, out var ime))
-                    izlaz.Add(new Adapter(luid, ime, (ulong)Marshal.ReadInt64(red + PomakIn), (ulong)Marshal.ReadInt64(red + PomakOut),
-                        Math.Max((ulong)Marshal.ReadInt64(red + PomakBrzina), (ulong)Marshal.ReadInt64(red + PomakBrzinaIn)),
-                        (ulong)Marshal.ReadInt64(red + PomakGreskeIn) + (ulong)Marshal.ReadInt64(red + PomakGreskeOut),
-                        Marshal.ReadInt32(red + PomakStanje) == 1,                 // MediaConnectStateConnected
-                        (uint)Marshal.ReadInt32(red + PomakTip) == 71));           // IF_TYPE_IEEE80211 = Wi-Fi
+                var r = Marshal.PtrToStructure<MIB_IF_ROW2>(tabela + 8 + i * VelicinaReda);
+                if ((r.Flags & 2) != 0) continue; // filter layers repeat the same counters
+                var tekst = $"{r.Alias} {r.Description}".ToLowerInvariant();
+                if (Virtuelni.Any(tekst.Contains)) continue;
+                bool hardver = (r.Flags & 1) != 0;
+                if (Vpn.Any(tekst.Contains) ? vpn : hardver) novi[r.InterfaceLuid] = r.Alias;
             }
+            (izabrani, izabranoKada, izabranoVpn) = (novi, sada, vpn);
         }
         finally { FreeMibTable(tabela); }
-        return izlaz;
     }
+
+    static Adapter Procitaj(ulong luid, string ime, IntPtr red) => new(luid, ime,
+        (ulong)Marshal.ReadInt64(red + PomakIn), (ulong)Marshal.ReadInt64(red + PomakOut),
+        Math.Max((ulong)Marshal.ReadInt64(red + PomakBrzina), (ulong)Marshal.ReadInt64(red + PomakBrzinaIn)),
+        (ulong)Marshal.ReadInt64(red + PomakGreskeIn) + (ulong)Marshal.ReadInt64(red + PomakGreskeOut),
+        Marshal.ReadInt32(red + PomakStanje) == 1,                 // MediaConnectStateConnected
+        (uint)Marshal.ReadInt32(red + PomakTip) == 71);           // IF_TYPE_IEEE80211 = Wi-Fi
 
     // ---- programs that have connections right now ----
 

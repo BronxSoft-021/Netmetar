@@ -36,6 +36,16 @@ static class Izmene
 
     public static readonly Unos[] Spisak = Numerisi(
     [
+        new("02.12.2026",
+        [
+            "Instalacija: jedan Setup.exe sa svim | Installer: one Setup.exe with everything",
+        ],
+        [
+            "Tačna potrošnja po programu sada radi | Exact traffic per program works now",
+            "Brojači se čitaju šest puta brže | Counters are read six times faster",
+            "Mini prikaz se crta samo kad se menja | Mini display redraws only on change",
+            "Skriven prozor vraća memoriju | A hidden window gives memory back",
+        ]),
         new("30.11.2026",
         [],
         [

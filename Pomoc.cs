@@ -116,6 +116,7 @@ static class Pomoc
         ]),
         new("PODACI | DATA",
         [
+            "Instalacija (Setup) stavlja program u %LOCALAPPDATA%\\Programs\\BronxSoft Netmetar, bez prava administratora, sa prečicom na radnoj površini i u Start meniju. Uklanja se iz Windows podešavanja (Aplikacije); istorija i podešavanja tada ostaju. | The installer (Setup) puts the program into %LOCALAPPDATA%\\Programs\\BronxSoft Netmetar, without administrator rights, with a shortcut on the desktop and in the Start menu. It is removed in Windows Settings (Apps); the history and settings stay.",
             "Istorija i podešavanja su u folderu koji otvara dugme Otvori folder u Opcijama. Ne briši taj folder ako želiš da sačuvaš istoriju. | The history and settings are in the folder opened by the Open folder button in Options. Do not delete that folder if you want to keep the history.",
             "U bazu se upisuje jednom u minuti, da disk ne radi bez potrebe, i još jednom pri izlasku ili gašenju Windowsa. | The database is written once a minute, so the disk is not used needlessly, and once more on exit or when Windows shuts down.",
             "Podaci po minutu stariji od 90 dana sažimaju se u dnevne zbirove, da baza ostane mala. Dnevni zbirovi ostaju. | Per-minute data older than 90 days is folded into daily totals, so the database stays small. The daily totals remain.",

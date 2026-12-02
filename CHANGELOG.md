@@ -1,5 +1,20 @@
 # BronxSoft Netmetar — Changelog
 
+## v0.70.53-beta — 2026-12-02
+
+### Added
+- Installer: `Napravi instalaciju.bat` publishes the program and the meter self-contained and ReadyToRun into `dist-prenos`, then Inno Setup 7 (`Instalacija/Netmetar.iss`) makes `setup/Netmetar-Setup-<version>.exe`. It installs per user without administrator rights (`%LOCALAPPDATA%\Programs\BronxSoft Netmetar`), with Start menu and desktop shortcuts; no .NET is needed on the computer. The version comes from the program's own ProductVersion.
+- `--izlaz`: the running copy saves its last minute and closes; the Setup uses it before replacing files and after installing (a copy started from a zip or the build folder), the uninstaller before removing them. The uninstaller also removes the meter's scheduled task (one UAC) and the Start-with-Windows shortcut; the history stays in `%APPDATA%`.
+- The meter's scheduled task is checked against the meter that should run (`ZadatakPokrece`): a task left from another copy is made again for this one.
+
+### Fixed
+- Exact traffic per program never worked (meter 0.1.1 logged "OpenTrace nije uspeo" since 16. 11.): `EVENT_TRACE_LOGFILEW` had LoggerName and LogFileName swapped and pointers where two whole structures belong, the trace mode had `0x00100000` instead of `PROCESS_TRACE_MODE_EVENT_RECORD` (`0x10000000`), the event data was read at the wrong offsets (86 / 96, not 94 / 104), and received bytes were counted as upload. Meter 0.1.2 writes the structure by offsets, asks for the IPv4 and IPv6 keywords and counts received bytes as download.
+
+### Changed
+- Counters: every second only the measured adapters are read (`GetIfEntry2` into one buffer kept for the whole run), the whole interface table only when the choice is renewed every 30 s: 0.80 ms → 0.13 ms a second.
+- The mini display is drawn and handed to Windows only when something it shows has changed.
+- The big window frees its full-size pictures while it is hidden or minimized.
+
 ## v0.69.49-beta — 2026-11-30
 
 ### Changed

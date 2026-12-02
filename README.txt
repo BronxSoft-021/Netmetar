@@ -27,6 +27,7 @@ Pokretanje:
 Podaci: %APPDATA%\BronxSoft Netmetar\ (netmetar.db, podesavanja.json, greske.log)
 
 Verzije (broj se raÄuna iz istorije u Izmene.cs: 0.Y.Z, Y = sve novo, Z = sve dorade; nikad na nulu):
+- 0.70.53 beta  (2. 12. 2026) instalacija (Setup.exe, sa .NET-om u sebi, bez administratora); tačna potrošnja po programu (merač 0.1.2) sada radi; brojači šest puta brži, mini prikaz se crta samo kad se menja, skriven prozor vraća memoriju
 - 0.69.49 beta  (30. 11. 2026) program se iz Čuvara uklanja i dugmetom Ukloni u Opcijama
 - 0.69.48 beta  (30. 11. 2026) mesečni limit sa trakom, „ko je pojeo internet“ u istoriji (T), treće polje mini prikaza po izboru, promene veze u PREKIDIMA, Wi-Fi signal i ime mreže
 - 0.64.48 beta  (30. 11. 2026) Čuvar prepoznaje tih stream po uploadu (prag u Opcijama), dnevnik padova interneta, ekran PREKIDI za 30 dana (P)

@@ -455,7 +455,24 @@ sealed class GlavniProzor : Form
     protected override void OnSizeChanged(EventArgs e)
     {
         base.OnSizeChanged(e);
-        Osvezi();
+        if (WindowState == FormWindowState.Minimized) OslobodiSlike();
+        else Osvezi();
+    }
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        if (!Visible) OslobodiSlike();
+    }
+
+    /// <summary>The window lives in the tray most of the time: its full-size pictures (several MB at 2×) are made again when it is shown.</summary>
+    void OslobodiSlike()
+    {
+        pozadina?.Dispose();
+        pozadina = null;
+        pozadinaKljuc = null;
+        okvir?.Dispose();
+        okvir = null;
     }
 
     /// <summary>Draws the window again (a layered window gets no WM_PAINT).</summary>
@@ -1121,12 +1138,28 @@ sealed class MiniProzor : Form
         }
     }
 
+    string poslednjaSlika;
+
+    /// <summary>Everything the mini display shows: when it is the same as a second ago, nothing is drawn (an idle line shows 0.00 for hours).</summary>
+    string KljucSlike()
+    {
+        var down = Format.BrzinaPrikaz(s.BrzinaDown, s.JedinicaBrzine);
+        var up = Format.BrzinaPrikaz(s.BrzinaUp, s.JedinicaBrzine);
+        var (natpis, boja, vrednost) = TrecePolje();
+        return string.Join('|', down.vrednost, down.jedinica, up.vrednost, up.jedinica, natpis, boja.ToArgb(), vrednost,
+            s.Uzbuna, s.Pauza, Alfa, Faktor, Jez.En);
+    }
+
     public void Osvezi()
     {
         if (!IsHandleCreated) return;
         try
         {
-            if (okvir == null || okvir.Width != Width || okvir.Height != Height)
+            var kljuc = KljucSlike();
+            bool nova = okvir == null || okvir.Width != Width || okvir.Height != Height;
+            if (!nova && kljuc == poslednjaSlika) return;
+            poslednjaSlika = kljuc;
+            if (nova)
             {
                 okvir?.Dispose();
                 okvir = Slika();

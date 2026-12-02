@@ -41,20 +41,21 @@ Program ne šalje ništa na internet; samo meri saobraćaj na ovom računaru.
 
 ### Instalacija
 
-1. Na strani [Releases](../../releases) preuzmi najnoviji zip (`BronxSoft-Netmetar-…-win-x64.zip`).
-2. Raspakuj ga gde želiš, na primer u `C:\Programi\BronxSoft Netmetar\`, i pokreni `BronxSoft Netmetar.exe`.
-3. Program sam pita za [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) ako ga nema.
+1. Na strani [Releases](../../releases) preuzmi **`BronxSoft-Netmetar-Setup-….exe`** i pokreni ga.
+2. Setup ne traži administratora i ne treba mu .NET: sve nosi sa sobom. Program ide u
+   `%LOCALAPPDATA%\Programs\BronxSoft Netmetar`, sa prečicom na radnoj površini i u Start meniju.
    Pošto nije digitalno potpisan, Windows SmartScreen pri prvom pokretanju može da pita
    („Više informacija“ → „Svejedno pokreni“).
-4. U **Opcijama** (dugme OPCIJE) podesi dan resetovanja obračunskog meseca, mesečni limit i jezik.
+3. U **Opcijama** (dugme OPCIJE) podesi dan resetovanja obračunskog meseca, mesečni limit i jezik.
    Pokretanje sa Windowsom je uključeno samo od sebe.
-5. Za potrošnju po programu uključi **Tačna potrošnja po programu**: Windows jednom pita za administratorska
+4. Za potrošnju po programu uključi **Tačna potrošnja po programu**: Windows jednom pita za administratorska
    prava, posle se pomoćni program pokreće sam.
 
-- Windows 10 ili 11, 64-bitni.
-- Podaci programa (istorija i podešavanja) su u `%APPDATA%\BronxSoft Netmetar\`. Za novu verziju samo zameni
-  fajlove u folderu programa; podaci ostaju.
-- Sva objašnjenja su u samom programu: dugme POMOĆ ili F1.
+- Za novu verziju samo pokreni novi Setup: zatvoriće program koji radi (bez gubitka podataka) i zameniti ga.
+- Uklanja se iz Windows podešavanja (Aplikacije). Istorija i podešavanja ostaju u `%APPDATA%\BronxSoft Netmetar\`.
+- Bez instalacije: zip `BronxSoft-Netmetar-…-win-x64.zip` je mali (oko 0,5 MB), ali traži
+  [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0); raspakuj i pokreni `BronxSoft Netmetar.exe`.
+- Windows 10 ili 11, 64-bitni. Sva objašnjenja su u samom programu: dugme POMOĆ ili F1.
 
 ### Pravljenje iz koda
 
@@ -65,7 +66,7 @@ dotnet build Netmetar.csproj
 ```
 
 `Napravi exe.bat` pravi `dist\BronxSoft Netmetar.exe` i pomoćni `dist\BronxSoft Netmetar Merac.exe`
-(projekat u folderu `Merac/`). Istorija izmena je u [CHANGELOG.md](CHANGELOG.md) i u samom programu
+(projekat u folderu `Merac/`), a `Napravi instalaciju.bat` pravi Setup (treba [Inno Setup](https://jrsoftware.org/isinfo.php) 7). Istorija izmena je u [CHANGELOG.md](CHANGELOG.md) i u samom programu
 („Šta je novo“).
 
 ### Licenca
@@ -116,19 +117,20 @@ The program sends nothing to the internet; it only measures the traffic on this 
 
 ### Installation
 
-1. Download the latest zip (`BronxSoft-Netmetar-…-win-x64.zip`) from the [Releases](../../releases) page.
-2. Unzip it wherever you like, for example to `C:\Programs\BronxSoft Netmetar\`, and run `BronxSoft Netmetar.exe`.
-3. The program asks for the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) if it is
-   missing. It is not code-signed, so Windows SmartScreen may ask on the first run ("More info" → "Run anyway").
-4. In **Options** (the OPTIONS button) set the reset day of the billing month, the monthly limit and the language.
+1. Download **`BronxSoft-Netmetar-Setup-….exe`** from the [Releases](../../releases) page and run it.
+2. The Setup needs no administrator rights and no .NET: it carries everything. The program goes to
+   `%LOCALAPPDATA%\Programs\BronxSoft Netmetar`, with a shortcut on the desktop and in the Start menu.
+   It is not code-signed, so Windows SmartScreen may ask on the first run ("More info" → "Run anyway").
+3. In **Options** (the OPTIONS button) set the reset day of the billing month, the monthly limit and the language.
    Start with Windows is on by default.
-5. For traffic per program turn on **Exact traffic per program**: Windows asks for administrator rights once,
+4. For traffic per program turn on **Exact traffic per program**: Windows asks for administrator rights once,
    after that the helper starts by itself.
 
-- Windows 10 or 11, 64-bit.
-- Program data (history and settings) is in `%APPDATA%\BronxSoft Netmetar\`. For a new version just replace the
-  files in the program folder; the data stays.
-- Everything is explained in the program itself: the HELP button or F1.
+- To update, just run the new Setup: it closes the running program (no data is lost) and replaces it.
+- Uninstall it in Windows Settings (Apps). The history and settings stay in `%APPDATA%\BronxSoft Netmetar\`.
+- Without installing: the zip `BronxSoft-Netmetar-…-win-x64.zip` is small (about 0.5 MB) but needs the
+  [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0); unzip it and run `BronxSoft Netmetar.exe`.
+- Windows 10 or 11, 64-bit. Everything is explained in the program itself: the HELP button or F1.
 
 ### Building from source
 
@@ -139,7 +141,7 @@ dotnet build Netmetar.csproj
 ```
 
 `Napravi exe.bat` builds `dist\BronxSoft Netmetar.exe` and the helper `dist\BronxSoft Netmetar Merac.exe`
-(project in the `Merac/` folder). The change history is in [CHANGELOG.md](CHANGELOG.md) and in the program
+(project in the `Merac/` folder), and `Napravi instalaciju.bat` builds the Setup (needs [Inno Setup](https://jrsoftware.org/isinfo.php) 7). The change history is in [CHANGELOG.md](CHANGELOG.md) and in the program
 itself (the "Šta je novo" window, "What's new"). Names in the code are in Serbian.
 
 ### License

@@ -104,6 +104,9 @@ static class Program
             return 0;
         }
 
+        // --izlaz: the running copy saves the last minute and closes (used by the installer and the uninstaller)
+        if (args.Contains("--izlaz")) return ZatvoriPrvuKopiju();
+
         if (snimak == null && izvoz == null)
         {
             jedinaKopija = new Mutex(true, Kanal, out bool prva);
@@ -152,16 +155,44 @@ static class Program
     /// <summary>Another copy runs: ask it to show its window (it may still be starting, so it gets a few seconds).</summary>
     static void JaviPrvojKopiji(bool skriveno)
     {
+        AllowSetForegroundWindow(-1); // we were started by the user, so the running copy may come to the front
+        Posalji(skriveno ? "skriveno" : "prikazi");
+    }
+
+    static void Posalji(string poruka)
+    {
         try
         {
             using var c = new NamedPipeClientStream(".", Kanal, PipeDirection.Out);
             c.Connect(5000);
-            AllowSetForegroundWindow(-1); // we were started by the user, so the running copy may come to the front
-            var b = System.Text.Encoding.ASCII.GetBytes(skriveno ? "skriveno" : "prikazi");
+            var b = System.Text.Encoding.ASCII.GetBytes(poruka);
             c.Write(b, 0, b.Length);
             c.Flush();
         }
         catch { /* the first copy is closing: nothing to ask */ }
+    }
+
+    /// <summary>Asks the running copy to close and waits until it has (its mutex is free), at most 15 seconds.</summary>
+    static int ZatvoriPrvuKopiju()
+    {
+        using var m = new Mutex(false, Kanal);
+        try
+        {
+            if (m.WaitOne(0))
+            {
+                m.ReleaseMutex();
+                return 0;   // nothing runs
+            }
+        }
+        catch (AbandonedMutexException) { m.ReleaseMutex(); return 0; }
+        Posalji("izlaz");
+        try
+        {
+            if (!m.WaitOne(15_000)) return 1;
+            m.ReleaseMutex();
+        }
+        catch (AbandonedMutexException) { m.ReleaseMutex(); }   // it ended without letting go: it is gone all the same
+        return 0;
     }
 
     static void Slusaj(Netmetar n)
@@ -176,8 +207,11 @@ static class Program
                     s.WaitForConnection();
                     var buf = new byte[32];
                     int k = s.Read(buf, 0, buf.Length);
-                    if (System.Text.Encoding.ASCII.GetString(buf, 0, k).Trim() == "prikazi")
+                    var poruka = System.Text.Encoding.ASCII.GetString(buf, 0, k).Trim();
+                    if (poruka == "prikazi")
                         n.UNiti(n.PrikaziGlavni);
+                    else if (poruka == "izlaz")
+                        n.UNiti(n.Zatvori);
                 }
                 catch (Exception e)
                 {
@@ -959,7 +993,7 @@ sealed class Netmetar : ApplicationContext, IStanje
                 Podesavanja.Log("Merač nije nađen: " + exe);
                 return;
             }
-            if (Pokreni("schtasks.exe", $"/query /tn \"{zadatak}\"") == 0)
+            if (Pokreni("schtasks.exe", $"/query /tn \"{zadatak}\"") == 0 && ZadatakPokrece(zadatak, exe))
             {
                 Pokreni("schtasks.exe", $"/run /tn \"{zadatak}\"");
                 return;
@@ -971,6 +1005,28 @@ sealed class Netmetar : ApplicationContext, IStanje
             Pokreni("schtasks.exe", $"/run /tn \"{zadatak}\"");
         }
         catch (Exception e) { Podesavanja.Log("Merač nije pokrenut", e); }
+    }
+
+    /// <summary>True when the scheduled task starts exactly this helper. A task made for another copy (e.g. the one in dist
+    /// before the program was installed) is made again for this one, with one UAC question.</summary>
+    static bool ZadatakPokrece(string zadatak, string exe)
+    {
+        try
+        {
+            using var pr = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("schtasks.exe", $"/query /tn \"{zadatak}\" /xml")
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true });
+            var xml = pr.StandardOutput.ReadToEnd();
+            pr.WaitForExit();
+            int a = xml.IndexOf("<Command>"), b = xml.IndexOf("</Command>");
+            if (a < 0 || b < a) return false;
+            var komanda = System.Net.WebUtility.HtmlDecode(xml[(a + 9)..b]).Trim().Trim('"');
+            return string.Equals(Path.GetFullPath(komanda), Path.GetFullPath(exe), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e)
+        {
+            Podesavanja.Log("Zadatak merača nije pročitan", e);
+            return true;   // cannot tell: start it as it is rather than ask for administrator rights for nothing
+        }
     }
 
     static int Pokreni(string fajl, string argumenti)
@@ -1088,6 +1144,9 @@ sealed class Netmetar : ApplicationContext, IStanje
             p.Sacuvaj();
         }
     }
+
+    /// <summary>Asked from outside (--izlaz): the same clean exit as Exit in the menu.</summary>
+    public void Zatvori() => Izlaz();
 
     void Izlaz()
     {
