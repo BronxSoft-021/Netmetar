@@ -103,10 +103,15 @@ static partial class Etw
 
     static void Zatvori()
     {
+        if (potrosac != 0 && potrosac != ulong.MaxValue) CloseTrace(potrosac);
+        potrosac = 0;
+        ZaustaviSesiju();
+    }
+
+    static void ZaustaviSesiju()
+    {
         try
         {
-            if (potrosac != 0 && potrosac != ulong.MaxValue) CloseTrace(potrosac);
-            potrosac = 0;
             IntPtr svojstva = IntPtr.Zero;
             try
             {
@@ -132,19 +137,31 @@ static partial class Etw
     static void PosaljiPetlju()
     {
         int promasaja = 0;
+        var naCekanju = new Dictionary<int, (long d, long u)>();
         while (true)
         {
             Thread.Sleep(1000);
-            string red;
             lock (tik)
             {
-                var sb = new StringBuilder("T");
-                foreach (var (pid, v) in tik) sb.Append($";{pid}={v.d},{v.u}");
-                red = sb.ToString();
+                foreach (var (pid, v) in tik)
+                {
+                    var prethodno = naCekanju.GetValueOrDefault(pid);
+                    naCekanju[pid] = (prethodno.d + v.d, prethodno.u + v.u);
+                }
                 tik.Clear();
             }
-            if (tok.Posalji(red)) promasaja = 0;
-            else if (++promasaja > 5) return;   // the main program is gone
+            var sb = new StringBuilder("T");
+            foreach (var (pid, v) in naCekanju) sb.Append($";{pid}={v.d},{v.u}");
+            if (tok.Posalji(sb.ToString()))
+            {
+                naCekanju.Clear();
+                promasaja = 0;
+            }
+            else if (++promasaja > 5)
+            {
+                ZaustaviSesiju();   // stopping the session also releases ProcessTrace
+                return;
+            }
         }
     }
 

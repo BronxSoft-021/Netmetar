@@ -68,20 +68,23 @@ Type: dirifempty; Name: "{app}"
 const
   Zadatak = 'BronxSoft Netmetar Merac';
 
-procedure ZatvoriKopiju(Exe: String);
+function ZatvoriKopiju(Exe: String): Boolean;
 var
   Kod: Integer;
 begin
   { --izlaz asks the running copy (wherever it was started from) to save and close, and waits for it }
-  if FileExists(Exe) then
-    Exec(Exe, '--izlaz', '', SW_HIDE, ewWaitUntilTerminated, Kod);
+  Result := True;
+  if not FileExists(Exe) then Exit;
+  Result := Exec(Exe, '--izlaz', '', SW_HIDE, ewWaitUntilTerminated, Kod);
+  if Result then Result := Kod = 0;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   { an older installed copy holds its files open: it is closed cleanly before they are replaced }
-  ZatvoriKopiju(ExpandConstant('{app}\{#Exe}'));
   Result := '';
+  if not ZatvoriKopiju(ExpandConstant('{app}\{#Exe}')) then
+    Result := 'Zatvorite BronxSoft Netmetar pa pokušajte ponovo. / Close BronxSoft Netmetar and try again.';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -89,7 +92,8 @@ begin
   { a copy started from somewhere else (a zip, the build folder) would keep running next to the installed one:
     the new program asks it to close before it starts itself }
   if CurStep = ssPostInstall then
-    ZatvoriKopiju(ExpandConstant('{app}\{#Exe}'));
+    if not ZatvoriKopiju(ExpandConstant('{app}\{#Exe}')) then
+      Log('The running copy of BronxSoft Netmetar did not close after installation.');
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
