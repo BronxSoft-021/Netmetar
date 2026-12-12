@@ -157,7 +157,7 @@ static partial class Etw
                 naCekanju.Clear();
                 promasaja = 0;
             }
-            else if (++promasaja > 5)
+            else if (++promasaja > 2)   // the main program is gone: stop within seconds, a Setup may be waiting to replace these files
             {
                 ZaustaviSesiju();   // stopping the session also releases ProcessTrace
                 return;

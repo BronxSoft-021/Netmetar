@@ -1,5 +1,16 @@
 # BronxSoft Netmetar — Changelog
 
+## v1.0.71.57.1211.2026 — 2026-12-11
+
+Version 1.0: the program has run steadily, so it leaves beta.
+
+### Changed
+- Version numbers are `1.0.Y.Z.MMDD.YYYY` (Y and Z still count everything since the start and never go back to zero; MMDD.YYYY is the date of the entry). An entry without a phase gets that form in `Izmene.Numerisi`; the older entries keep `0.Y.Z beta`. Windows keeps four parts, so `Netmetar.csproj` has `<Version>1.0.Y.Z</Version>` (`Unos.BrojFajla`) and the full number in `<InformationalVersion>`; the Setup takes both from the .exe. The version pill in the header and in About grows with the longer number.
+- English texts: CONNECTIONS instead of LINKS for the number of connections (CONN. in the narrow column), NO CONNECTION, CAPTURED, 7-DAY AVERAGE, "not online", "minimum upload".
+- Help: the version numbers, how to update with the Setup, MB per program now comes from the helper meter, the minimum upload as the answer to "connected but silent"; a dash instead of an em dash.
+- README: English first, then Serbian, with pictures of both languages in `docs/slike/en` and `docs/slike/sr` (made from a made-up history and program list).
+- Meter (6. 12.): bytes that could not be sent to the main program are kept and sent with the next second; the Setup stops when the running program does not close. Meter 0.1.3 stops a few seconds after the main program is gone (it took about a minute), and the Setup ends the meter's scheduled task and waits for it before replacing files: the elevated meter held its DLL and the first 1.0 install rolled back.
+
 ## v0.70.53-beta — 2026-12-02
 
 ### Added

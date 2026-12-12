@@ -63,7 +63,9 @@ sealed class GlavniProzor : Form
     static readonly RectangleF EkranR = new(33, 74, 1120, 655);
     static readonly RectangleF PodesavanjaR = new(790, 28, 240, 34);
     // own title-bar parts (the window has no Windows frame)
-    static readonly RectangleF VerzijaR = new(640, 31, 128, 28);
+    // the version pill ends where the separator starts; its width follows the number (1.0.Y.Z.MMDD.YYYY is long)
+    static RectangleF VerzijaR => new(768 - SirinaVerzije, 31, SirinaVerzije, 28);
+    static float SirinaVerzije => Math.Max(128, Crtac.Obican(14).Sirina(Podesavanja.VerzijaOznaka) + 28);
     static readonly RectangleF MinR = new(1040, 24, 52, 44);
     // programs online: the "ONLINE NOW" heading opens the full list; in the list the title goes back
     static readonly RectangleF ProgramiR = new(60, 506, 1065, 34);
@@ -532,7 +534,7 @@ sealed class GlavniProzor : Form
     {
         c.Kuciste(new RectangleF(0, 0, W, H), 46);
         c.Tekst(43, 52, "BRONXSOFT · NETMETAR", Crtac.Obican(20, 124), Crtac.NatpisKucista);
-        c.Oval(VerzijaR, "v" + Podesavanja.Verzija + "-" + Podesavanja.Faza, Crtac.Obican(14), Color.FromArgb(0xe4, 0xe2, 0xdb), Color.FromArgb(0xbf, 0xbd, 0xb5), Crtac.NatpisKucista);
+        c.Oval(VerzijaR, Podesavanja.VerzijaOznaka, Crtac.Obican(14), Color.FromArgb(0xe4, 0xe2, 0xdb), Color.FromArgb(0xbf, 0xbd, 0xb5), Crtac.NatpisKucista);
         c.Pravougaonik(new RectangleF(779, 36, 2, 20), Color.FromArgb(0xc0, 0xbe, 0xb7));
         c.Minus(1066, 46, 9, Crtac.NatpisKucista);
         c.Iks(1122, 46, 8.5f, Crtac.NatpisKucista);
@@ -617,7 +619,7 @@ sealed class GlavniProzor : Form
         int naMrezi = programi.Count(x => x.Veza > 0);
         if (naMrezi > 0) naslov += $" · {naMrezi} {(naMrezi == 1 ? "PROGRAM" : Jez.T("PROGRAMA", "PROGRAMS"))}";
         c.Tekst(69, 530, naslov, Crtac.F14(20), Crtac.Priguseno);
-        c.Tekst(1110, 530, Jez.T("VEZE", "LINKS"), Crtac.F14(16), Crtac.Priguseno, 'd');
+        c.Tekst(1110, 530, Jez.T("VEZE", "CONN."), Crtac.F14(16), Crtac.Priguseno, 'd');
         c.Tekst(1030, 530, Jez.T("DANAS", "TODAY"), Crtac.F14(16), Crtac.Priguseno, 'd');
         float y = 545;
         if (programi.Count == 0)
@@ -650,15 +652,15 @@ sealed class GlavniProzor : Form
         c.Tekst(69, 121, Jez.T("NA INTERNETU SADA", "ONLINE NOW"), Crtac.F14(20), Crtac.Priguseno);
         float sirina = c.Seg(79, 238, naMrezi.ToString(), 2, 101);
         c.Tekst(79 + sirina + 18, 234, Jez.T(naMrezi == 1 ? "PROGRAM" : "PROGRAMA", naMrezi == 1 ? "PROGRAM" : "PROGRAMS"), Crtac.Mono(30));
-        c.Tekst(1117, 121, Jez.T("UKUPNO VEZA", "TOTAL LINKS"), Crtac.F14(20), Crtac.Priguseno, 'd');
-        float sj = c.Tekst(1117, 234, Jez.T("VEZA", "LINKS"), Crtac.Mono(30), null, 'd');
+        c.Tekst(1117, 121, Jez.T("UKUPNO VEZA", "CONNECTIONS"), Crtac.F14(20), Crtac.Priguseno, 'd');
+        float sj = c.Tekst(1117, 234, Jez.T("VEZA", "TOTAL"), Crtac.Mono(30), null, 'd');
         c.Seg(1117 - sj - 22, 238, veza.ToString(), 3, 101, desno: true);
 
         c.Crta(69, 1117, 262);
         c.Tekst(69, 303, Jez.T("SPISAK PROGRAMA", "PROGRAM LIST"), Crtac.F14(20), Crtac.Priguseno);
         var mali = Crtac.F14(15, true);
         c.Tekst(79, 334, "PROGRAM", mali, Crtac.Priguseno);
-        c.Tekst(630, 334, Jez.T("VEZE", "LINKS"), mali, Crtac.Priguseno, 'd');
+        c.Tekst(630, 334, Jez.T("VEZE", "CONNECTIONS"), mali, Crtac.Priguseno, 'd');
         c.Tekst(792, 334, Jez.T("DANAS", "TODAY"), mali, Crtac.Priguseno, 'd');
         c.Tekst(CuvarX, 334, Jez.T("ČUVAR", "WATCH"), mali, Crtac.Priguseno);
         c.Crta(69, 1117, 344, Crtac.LinijaReda, 1.5f);
@@ -724,7 +726,7 @@ sealed class GlavniProzor : Form
     {
         Pracenje.VrstaTiho => Jez.T("TIHO", "SILENT"),
         Pracenje.VrstaInternet => Jez.T("BEZ INTERNETA", "NO INTERNET"),
-        _ => Jez.T("BEZ VEZE", "NO LINK"),
+        _ => Jez.T("BEZ VEZE", "NO CONNECTION"),
     };
 
     static string TrajanjePrekida(long sekundi) => sekundi < 60 ? $"{Math.Max(0, sekundi)} S" : Format.Trajanje(sekundi);
@@ -1266,7 +1268,7 @@ sealed class PodesavanjaDijalog : Form
         }
         lay.Controls.Add(Napomena(Jez.T("Saobraćaj kroz VPN prolazi i kroz mrežnu karticu, pa bi se sa VPN adapterom brojao dva puta.", "Traffic through a VPN also passes through the network card, so with the VPN adapter it would be counted twice.")));
         lay.Controls.Add(Napomena(Jez.T("Tačna potrošnja traži mali pomoćni program sa pravima administratora; Windows pita jednom, posle se pokreće sam. Bez njega se vidi koliko programa ima veza, ali ne i koliko koji troši.", "Exact traffic needs a small helper with administrator rights; Windows asks once, later it starts by itself. Without it you see how many connections a program has, but not how much it uses.")));
-        lay.Controls.Add(new Label { Text = Jez.T("Čuvar - najmanji upload (kbit/s, 0 = samo veza):", "Watch - lowest upload (kbit/s, 0 = connection only):"), AutoSize = true, Margin = new Padding(0, 10, 0, 0) });
+        lay.Controls.Add(new Label { Text = Jez.T("Čuvar - najmanji upload (kbit/s, 0 = samo veza):", "Watch - minimum upload (kbit/s, 0 = connection only):"), AutoSize = true, Margin = new Padding(0, 10, 0, 0) });
         if (p.CuvaniProgrami.Length == 0)
             lay.Controls.Add(Napomena(Jez.T("Nijedan program nije pod Čuvarom. Uključuje se klikom na krug na spisku programa.", "No program is watched. Click the circle on the program list to watch one.")));
         foreach (var ime in p.CuvaniProgrami)

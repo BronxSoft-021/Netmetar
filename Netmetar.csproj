@@ -9,9 +9,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>BronxSoft Netmetar</AssemblyName>
     <RootNamespace>Netmetar</RootNamespace>
-    <!-- keep in step with the top entry of Izmene.cs / Podesavanja.Faza -->
-    <Version>0.70.53</Version>
-    <InformationalVersion>0.70.53-beta</InformationalVersion>
+    <!-- keep in step with the top entry of Izmene.cs: Version = Unos.BrojFajla (1.0.Y.Z), InformationalVersion = Unos.Broj -->
+    <Version>1.0.71.57</Version>
+    <InformationalVersion>1.0.71.57.1211.2026</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>BronxSoft Netmetar</Product>
     <Company>BronxSoft</Company>

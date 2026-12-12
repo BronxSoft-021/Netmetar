@@ -129,7 +129,7 @@ sealed class Tok : IDisposable
                 {
                     tok?.Dispose();
                     tok = new NamedPipeClientStream(".", ime, PipeDirection.Out);
-                    tok.Connect(3000);
+                    tok.Connect(1000);
                     pisac = new StreamWriter(tok, new UTF8Encoding(false)) { AutoFlush = true };
                 }
                 pisac.WriteLine(red);
@@ -140,7 +140,7 @@ sealed class Tok : IDisposable
                 Program.Log("Kanal nije otvoren: " + e.Message);
                 tok?.Dispose();
                 tok = null;
-                Thread.Sleep(1000);
+                Thread.Sleep(250);
             }
         }
         return false;

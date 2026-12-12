@@ -674,7 +674,7 @@ sealed class Netmetar : ApplicationContext, IStanje
             {
                 long zbir = 0;
                 foreach (var (_, d, u) in h.Redovi) zbir += d + u;
-                h.ProsekNatpis = Jez.T("PROSEK 7 DANA", "AVERAGE OF 7 DAYS");
+                h.ProsekNatpis = Jez.T("PROSEK 7 DANA", "7-DAY AVERAGE");
                 h.Prosek = zbir / Math.Max(1, h.Redovi.Count);
             }
             else

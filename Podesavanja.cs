@@ -22,8 +22,10 @@ sealed class Podesavanja
     public string PokretanjeCilj { get; set; } = ""; // what the startup shortcut points to
 
     public static readonly string Verzija = Izmene.Spisak[0].Broj;   // worked out from Izmene.cs; keep Netmetar.csproj in step
-    public const string Faza = "beta";       // beta until 1.0.0
-    public static readonly string VerzijaZaPrikaz = Verzija + " " + Faza;
+    public static readonly string Faza = Izmene.Spisak[0].Faza;      // "" from 1.0 on (beta before)
+    public static readonly string VerzijaZaPrikaz = Faza.Length == 0 ? Verzija : Verzija + " " + Faza;
+    /// <summary>The label on the version pill: "v1.0.71.57.1211.2026" ("v0.70.53-beta" before 1.0).</summary>
+    public static readonly string VerzijaOznaka = "v" + (Faza.Length == 0 ? Verzija : Verzija + "-" + Faza);
     public const string Ime = "BronxSoft Netmetar";
     const string StaroIme = "UnderGRAND Netmetar";   // name before 0.30.24: data folder and shortcuts are moved over
 

@@ -1,7 +1,9 @@
 // Version history, shown in the "ŠTA JE NOVO" list of the About window.
 // Every change that matters to the user = a new entry ON TOP: date, what was NEW and what was a REFINEMENT or fix.
-// The number is never written by hand (same rule as Bronxamp): it is 0.Y.Z, where Y counts every new thing since
-// the start and Z every refinement or fix, and neither ever goes back to zero. Numerisi works it out from the lists.
+// The number is never written by hand (same rule as Bronxamp): Y counts every new thing since the start and Z every
+// refinement or fix, and neither ever goes back to zero. Numerisi works it out from the lists.
+// From 1.0 (11. 12. 2026, the program is stable) an entry without a phase is 1.0.Y.Z.MMDD.YYYY (the date of the entry);
+// the older entries keep 0.Y.Z with their phase ("beta"). Windows keeps only four parts, so the .exe gets 1.0.Y.Z (BrojFajla).
 // The label (Novo / Dorada) is computed from the lists. The top entry is the current version.
 // Keep every line short (about 45 characters): the list does not wrap.
 // A line is "srpski | english" (the text after " | " is shown when English is chosen).
@@ -9,10 +11,16 @@ namespace Netmetar;
 
 static class Izmene
 {
-    public sealed record Unos(string Datum, string[] Nove, string[] Dorade)
+    public sealed record Unos(string Datum, string[] Nove, string[] Dorade, string Faza = "beta")
     {
-        /// <summary>The number, worked out from the whole history (0.Y.Z); never typed by hand.</summary>
+        /// <summary>The number, worked out from the whole history (1.0.Y.Z.MMDD.YYYY, before 1.0: 0.Y.Z); never typed by hand.</summary>
         public string Broj { get; internal set; } = "";
+
+        /// <summary>The four-part number for the .exe and the Setup (Windows keeps no more): 1.0.Y.Z.</summary>
+        public string BrojFajla { get; internal set; } = "";
+
+        /// <summary>The number with its phase, as the lists show it: "1.0.71.57.1211.2026", "0.70.53 beta".</summary>
+        public string Prikaz => Faza.Length == 0 ? Broj : $"{Broj} {Jez.T(Faza, Faza == "beta" ? "beta" : Faza)}";
 
         /// <summary>All the lines of this version, the new things first.</summary>
         public string[] Stavke => [.. Nove, .. Dorade];
@@ -36,6 +44,16 @@ static class Izmene
 
     public static readonly Unos[] Spisak = Numerisi(
     [
+        new("11.12.2026",
+        [
+            "Verzija 1.0: program je stabilan | Version 1.0: the program is stable",
+        ],
+        [
+            "Nove oznake verzija: 1.0.Y.Z.datum | New version numbers: 1.0.Y.Z.date",
+            "Sređeni prevodi i pomoć | Translations and help put in order",
+            "Merač ne gubi podatke posle zastoja | The meter keeps data after a stall",
+            "Setup čeka da se program zatvori | Setup waits for the program to close",
+        ], ""),
         new("02.12.2026",
         [
             "Instalacija: jedan Setup.exe sa svim | Installer: one Setup.exe with everything",
@@ -349,7 +367,13 @@ static class Izmene
         {
             novih += u.Nove.Length;
             dorada += u.Dorade.Length;
-            u.Broj = $"0.{novih}.{dorada}";
+            if (u.Faza.Length == 0)
+            {
+                var dan = DateTime.ParseExact(u.Datum, "dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture);
+                u.BrojFajla = $"1.0.{novih}.{dorada}";
+                u.Broj = $"{u.BrojFajla}.{dan:MMdd}.{dan:yyyy}";
+            }
+            else u.Broj = u.BrojFajla = $"0.{novih}.{dorada}";
         }
         return sve;
     }

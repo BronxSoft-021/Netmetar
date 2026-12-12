@@ -220,7 +220,7 @@ sealed class OProgramuDijalog : LcdDijalog
         float x = Levo;
         c.Tekst(x, 94, "BRONXSOFT · NETMETAR", Crtac.Obican(22, 120), Crtac.Cifra);
 
-        c.Oval(new RectangleF(x, 102, 130, 26), "v" + Podesavanja.Verzija + "-" + Podesavanja.Faza, Crtac.Obican(14),
+        c.Oval(new RectangleF(x, 102, Math.Max(130, Crtac.Obican(14).Sirina(Podesavanja.VerzijaOznaka) + 26), 26), Podesavanja.VerzijaOznaka, Crtac.Obican(14),
             Color.FromArgb(40, 0, 0, 0), Color.FromArgb(150, 238, 244, 240), Crtac.Cifra);
         c.Crta(x, Desno, 140, Crtac.Linija, 2);
 
@@ -235,7 +235,7 @@ sealed class OProgramuDijalog : LcdDijalog
             int h = VisinaUnosa(u);
             if (vrh + h > ListaGore && vrh < ListaGore + ListaVisina)
             {
-                c.Tekst(x, vrh + 16, $"{u.Broj} · {u.Oznaka}", Crtac.Obican(14, 105), Crtac.Cifra);
+                c.Tekst(x, vrh + 16, $"{u.Prikaz} · {u.Oznaka}", Crtac.Obican(14, 105), Crtac.Cifra);
                 c.Tekst(Desno, vrh + 16, u.Datum, Crtac.Obican(13), Crtac.Priguseno, 'd');
                 float yy = vrh + 38;
                 foreach (var st in u.Linije)
@@ -390,7 +390,7 @@ sealed class VezeDijalog : LcdDijalog
         int slusa = stavke.Count(x => x.Slusa);
         var sazetak = stavke.Count == 0
             ? Jez.T("NEMA VEZA", "NO CONNECTIONS")
-            : $"{stavke.Count - slusa} {Jez.T("VEZA", "LINKS")}";
+            : $"{stavke.Count - slusa} {Jez.T("VEZA", "CONNECTIONS")}";
         c.Tekst(Desno, 80, sazetak, Crtac.Obican(15), Crtac.Priguseno, 'd');
         c.Crta(Levo, Desno, 94, Crtac.Linija, 1.5f);
         // exact traffic of this program, when the helper is running
@@ -417,9 +417,9 @@ sealed class VezeDijalog : LcdDijalog
         g.Clip = staro;
 
         if (stavke.Count == 0)
-            c.Tekst(Levo + 16, ListaGore + 26, Jez.T("PROGRAM TRENUTNO NIJE NA MREŽI", "THE PROGRAM IS NOT ON THE NETWORK RIGHT NOW"), tekst, Crtac.Priguseno);
+            c.Tekst(Levo + 16, ListaGore + 26, Jez.T("PROGRAM TRENUTNO NIJE NA MREŽI", "THE PROGRAM IS NOT ONLINE RIGHT NOW"), tekst, Crtac.Priguseno);
 
-        c.Tekst(Levo, Visina - 82, $"{Jez.T("SNIMLJENO", "TAKEN")} {kada:HH:mm:ss} · {Jez.T("BEZ DNS IMENA", "NO DNS NAMES")}", Crtac.Citanje(13), Crtac.Priguseno);
+        c.Tekst(Levo, Visina - 82, $"{Jez.T("SNIMLJENO", "CAPTURED")} {kada:HH:mm:ss} · {Jez.T("BEZ DNS IMENA", "NO DNS NAMES")}", Crtac.Citanje(13), Crtac.Priguseno);
         Klizac(c, DW - 40, ListaGore);
         DugmeZatvori(c);
     }
