@@ -53,6 +53,8 @@ interface IStanje
     long Nedelja { get; }
     long Mesec { get; }
     int ResetZa { get; }
+    (DateOnly pocetak, DateOnly kraj) Period { get; }
+    IReadOnlyDictionary<string, (long d, long u)> ProgramiDanas { get; }
     Istorija Istorija(string rezim);
 }
 
@@ -122,6 +124,7 @@ sealed class GlavniProzor : Form
     public event Action<string> TraziCuvanje;
     public event Action Sakrivanje;   // right before the window hides: its place is still known
     public event Action<Point> TraziMeni;
+    public event Action<bool> GasenjeWindowsa;
 
     public GlavniProzor(IStanje stanje, Icon ikona)
     {
@@ -223,11 +226,15 @@ sealed class GlavniProzor : Form
         m.Result = 1;
     }
 
+    const int WM_QUERYENDSESSION = 0x11, WM_ENDSESSION = 0x16;
     const int WM_CLOSE = 0x10, WM_NCHITTEST = 0x84, WM_NCLBUTTONDBLCLK = 0xA3, WM_NCRBUTTONUP = 0xA5, WM_SIZING = 0x214;
 
     // Frameless window: the header drags it, the edges resize it.
     protected override void WndProc(ref Message m)
     {
+        // Windows is shutting down or restarting: save at once (true = it really ends), the last minute must not be lost
+        if (m.Msg == WM_QUERYENDSESSION) GasenjeWindowsa?.Invoke(false);
+        else if (m.Msg == WM_ENDSESSION && m.WParam != IntPtr.Zero) GasenjeWindowsa?.Invoke(true);
         // Closing a visible window only hides it: the program keeps measuring in the tray. A hidden window can be
         // closed only by Windows (Task Manager), so that really closes it, like shutting Windows down does.
         if (m.Msg == WM_CLOSE && Visible)
@@ -966,6 +973,8 @@ sealed class MiniProzor : Form
     float pozadinaSkala, pozadinaAlfa;
     Point start, pozicija;
     bool pritisnut, vucem, preko;
+    readonly MiniKartica kartica;
+    readonly System.Windows.Forms.Timer cekanjeKartice = new() { Interval = 600 };
 
     public event Action Otvori;
     public event Action<int, int> Pomeren;
@@ -981,6 +990,28 @@ sealed class MiniProzor : Form
         StartPosition = FormStartPosition.Manual;
         Cursor = Cursors.Hand;
         Promeni();
+        kartica = new MiniKartica(stanje);
+        // the card comes after a short rest of the mouse, not while it only passes over the display
+        cekanjeKartice.Tick += (_, _) =>
+        {
+            cekanjeKartice.Stop();
+            if (preko && !pritisnut && Visible) kartica.Pokazi(this, Faktor);
+        };
+    }
+
+    /// <summary>The card as a picture at the design size (test snapshots and --snimak).</summary>
+    public Bitmap SlikaKartice() => kartica.Slika();
+
+    void SakrijKarticu()
+    {
+        cekanjeKartice.Stop();
+        kartica.Hide();
+    }
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        if (!Visible) SakrijKarticu();
     }
 
     float Faktor => Skala * DeviceDpi / 96f;
@@ -1014,6 +1045,7 @@ sealed class MiniProzor : Form
         base.OnMouseEnter(e);
         preko = true;
         Osvezi();
+        cekanjeKartice.Start();
     }
 
     protected override void OnMouseLeave(EventArgs e)
@@ -1021,10 +1053,12 @@ sealed class MiniProzor : Form
         base.OnMouseLeave(e);
         preko = false;
         Osvezi();
+        SakrijKarticu();
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
+        SakrijKarticu();
         if (e.Button == MouseButtons.Left) { pritisnut = true; vucem = false; start = Cursor.Position; pozicija = Location; }
         else if (e.Button == MouseButtons.Right) TraziMeni?.Invoke(Cursor.Position);
     }
@@ -1155,6 +1189,7 @@ sealed class MiniProzor : Form
     public void Osvezi()
     {
         if (!IsHandleCreated) return;
+        if (kartica.Visible) kartica.Osvezi();
         try
         {
             var kljuc = KljucSlike();
@@ -1179,6 +1214,190 @@ sealed class MiniProzor : Form
     }
 }
 
+
+/// <summary>The card above the mini display, while the mouse rests on it: the programs online now, today and the billing
+/// period, and whether the monthly limit will hold at this pace. The mouse goes through it.</summary>
+sealed class MiniKartica : Form
+{
+    const float W = MiniProzor.W, Red = 32, NajviseRedova = 5;
+    readonly IStanje s;
+    float faktor = 1;
+    Bitmap slika;
+
+    public MiniKartica(IStanje stanje)
+    {
+        s = stanje;
+        Text = Podesavanja.Ime;
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        TopMost = true;
+        StartPosition = FormStartPosition.Manual;
+    }
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= 0x80000 | 0x80 | 0x8000000 | 0x8 | 0x20; // LAYERED | TOOLWINDOW | NOACTIVATE | TOPMOST | TRANSPARENT
+            return cp;
+        }
+    }
+
+    protected override bool ShowWithoutActivation => true;
+
+    /// <summary>Above the mini display when there is room on its screen, otherwise below it.</summary>
+    public void Pokazi(Form uz, float f)
+    {
+        mini = uz;
+        faktor = f;
+        if (!Visible) Show();
+        Osvezi();
+    }
+
+    Form mini;
+
+    void Postavi(Size vel)
+    {
+        var radno = Screen.FromControl(mini).WorkingArea;
+        int razmak = (int)Math.Round(8 * faktor);
+        int x = Math.Clamp(mini.Left + (mini.Width - vel.Width) / 2, radno.Left, Math.Max(radno.Left, radno.Right - vel.Width));
+        int y = mini.Top - vel.Height - razmak >= radno.Top ? mini.Top - vel.Height - razmak : mini.Bottom + razmak;
+        Bounds = new Rectangle(x, Math.Clamp(y, radno.Top, Math.Max(radno.Top, radno.Bottom - vel.Height)), vel.Width, vel.Height);
+    }
+
+    static float Visina(int redova) => 62 + Math.Max(1, redova) * Red + 168;
+
+    /// <summary>Programs with a connection now, the ones that used the most today first; and how many more there are.</summary>
+    (List<RedPrograma> redovi, int jos) Spisak()
+    {
+        var danas = s.ProgramiDanas;
+        var na = s.Programi.Where(p => p.Veza > 0)
+            .OrderByDescending(p => danas.TryGetValue(p.Ime, out var b) ? b.d + b.u : 0)
+            .ThenByDescending(p => p.Veza).ToList();
+        int n = na.Count > NajviseRedova ? (int)NajviseRedova - 1 : na.Count;   // the last row then says how many are left
+        return (na.Take(n).ToList(), na.Count - n);
+    }
+
+    static string Mb(long b) => b >= 1e9 ? Format.Gb(b) + " GB" : b < 1e6 ? "< 1 MB" : $"{b / 1e6:0} MB";
+
+    /// <summary>The whole billing period at the pace so far; null in its first day, when the pace says nothing yet.</summary>
+    double? Procena()
+    {
+        var (od, doDana) = s.Period;
+        var pocetak = od.ToDateTime(TimeOnly.MinValue);
+        double proslo = (DateTime.Now - pocetak).TotalHours;
+        double ukupno = (doDana.AddDays(1).ToDateTime(TimeOnly.MinValue) - pocetak).TotalHours;
+        if (proslo < 24 || ukupno <= 0) return null;
+        return s.Mesec * ukupno / proslo;
+    }
+
+    public Bitmap Slika()
+    {
+        var (programi, jos) = Spisak();
+        int redova = programi.Count + (jos > 0 ? 1 : 0);
+        float h = Visina(redova);
+        var bmp = new Bitmap((int)Math.Round(W * faktor), (int)Math.Round(h * faktor), PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(bmp);
+        var c = new Crtac(g, faktor, 0, 0);
+        c.Kuciste(new RectangleF(0, 0, W, h), 22, 2);
+        c.Ekran(new RectangleF(12, 12, W - 24, h - 24), 14);
+        const float L = 34, D = W - 34;
+
+        var naslov = Jez.T("NA INTERNETU SADA", "ONLINE NOW");
+        int naMrezi = programi.Count + jos;
+        if (naMrezi > 0) naslov += $" · {naMrezi}";
+        c.Tekst(L, 46, naslov, Crtac.F14(15), Crtac.Priguseno);
+        float y = 56;
+        if (naMrezi == 0)
+            c.Tekst(L, y + 22, s.Pauza ? Jez.T("MERENJE JE PAUZIRANO", "METERING PAUSED") : Jez.T("NEMA AKTIVNIH VEZA", "NO ACTIVE CONNECTIONS"), Crtac.F14(16, true), Crtac.Priguseno);
+        var danas = s.ProgramiDanas;
+        foreach (var r in programi)
+        {
+            c.IkonaPrograma(r.Ime, r.Putanja, new RectangleF(L, y + 6, 20, 20));
+            string desno = danas.TryGetValue(r.Ime, out var b) && b.d + b.u > 0 ? Mb(b.d + b.u)
+                : $"{r.Veza} {Jez.T("VEZA", "CONN.")}";
+            var fd = Crtac.F14T(15, true);
+            float sd = fd.Sirina(desno);
+            c.Tekst(D, y + 22, desno, fd, Crtac.Priguseno, 'd');
+            var fp = Crtac.F14(16, true);
+            float mesto = D - sd - 16 - (L + 30), sir = fp.Sirina(r.Ime);
+            if (sir > mesto) fp = Crtac.F14(16 * mesto / sir, true);   // a long name is shrunk, never cut
+            c.Tekst(L + 30, y + 22, r.Ime, fp, r.Cuvar == Cuvanje.Prekid ? Crtac.Uzbuna : null);
+            y += Red;
+        }
+        if (jos > 0)
+        {
+            c.Tekst(L + 30, y + 22, Jez.T($"+ JOŠ {jos}", $"+ {jos} MORE"), Crtac.F14(15, true), Crtac.Priguseno);
+            y += Red;
+        }
+        if (naMrezi == 0) y += Red;
+
+        c.Crta(L, D, y + 6, Crtac.Linija, 1.5f);
+        var oznaka = Crtac.F14(15);
+        var vrednost = Crtac.F14T(17, true);
+        c.Tekst(L, y + 38, Jez.T("DANAS", "TODAY"), oznaka, Crtac.Priguseno);
+        c.Tekst(D, y + 38, Format.Gb(s.Danas) + " GB", vrednost, null, 'd');
+        int n = s.ResetZa;
+        c.Tekst(L, y + 70, Jez.T($"MESEC · JOŠ {n} {Format.Dana(n)}", $"MONTH · {n} {Format.Dana(n)} LEFT"), oznaka, Crtac.Priguseno);
+        int limit = s.MesecniLimitGb;
+        double udeo = limit > 0 ? s.Mesec / (limit * 1e9) : 0;
+        c.Tekst(D, y + 70, Format.Gb(s.Mesec) + (limit > 0 ? $" / {limit} GB" : " GB"), vrednost, limit > 0 ? GlavniProzor.BojaLimita(udeo) : null, 'd');
+        if (limit > 0)
+        {
+            var traka = new RectangleF(L, y + 82, D - L, 5);
+            c.Pravougaonik(traka, Color.FromArgb(20, 238, 244, 240));
+            c.Pravougaonik(new RectangleF(traka.Left, traka.Top, (float)(traka.Width * Math.Min(1, udeo)), traka.Height), GlavniProzor.BojaLimita(udeo));
+        }
+
+        // the pace: where the period ends if it goes on like this
+        c.Tekst(L, y + 118, Jez.T("OVIM TEMPOM", "AT THIS PACE"), oznaka, Crtac.Priguseno);
+        var procena = Procena();
+        if (procena is not double p)
+        {
+            c.Tekst(D, y + 118, Jez.T("POSLE PRVOG DANA", "AFTER THE FIRST DAY"), Crtac.F14(15, true), Crtac.Priguseno, 'd');
+            return bmp;
+        }
+        double udeoProcene = limit > 0 ? p / (limit * 1e9) : 0;
+        c.Tekst(D, y + 118, "~" + Format.Gb(p) + " GB", vrednost, limit > 0 ? GlavniProzor.BojaLimita(udeoProcene) : null, 'd');
+        if (limit > 0)
+        {
+            string ocena = udeoProcene >= 1
+                ? Jez.T($"PREKO LIMITA ZA ~{Format.Gb(p - limit * 1e9)} GB", $"OVER THE LIMIT BY ~{Format.Gb(p - limit * 1e9)} GB")
+                : udeoProcene >= 0.8 ? Jez.T("BLIZU LIMITA", "CLOSE TO THE LIMIT") : Jez.T("U OKVIRU LIMITA", "WITHIN THE LIMIT");
+            c.Tekst(D, y + 146, ocena, Crtac.F14(15, true), GlavniProzor.BojaLimita(udeoProcene), 'd');
+        }
+        return bmp;
+    }
+
+    public void Osvezi()
+    {
+        if (!IsHandleCreated || mini == null) return;
+        try
+        {
+            var nova = Slika();
+            if (nova.Size != Size || !Visible) Postavi(nova.Size);   // a program came or went: the card grows away from the display
+            slika?.Dispose();
+            slika = nova;
+            Sloj.Prikazi(Handle, slika);
+        }
+        catch (Exception e) { Podesavanja.Log("Kartica mini prikaza nije osvežena", e); }
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Osvezi();
+    }
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        if (Visible) return;
+        slika?.Dispose();   // nothing is kept while the card is not shown
+        slika = null;
+    }
+}
 
 sealed class PodesavanjaDijalog : Form
 {

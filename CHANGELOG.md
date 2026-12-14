@@ -1,5 +1,14 @@
 # BronxSoft Netmetar — Changelog
 
+## v1.0.74.58.1214.2026 — 2026-12-14
+
+### Added
+- A card above the mini display when the mouse rests on it (`MiniKartica`): the programs online now, the ones that used the most today first (up to five rows, then "+ N more"), today's total, the billing month with the limit and its bar, and AT THIS PACE - the whole period at the pace so far, with WITHIN / CLOSE TO / OVER THE LIMIT. The forecast starts after the first day of the period. The mouse goes through the card (WS_EX_TRANSPARENT); it is drawn only while shown.
+- A daily backup of the database: `VACUUM INTO` a new file in `rezerva\netmetar-YYYY-MM-DD.db` once a day (at start and on the first minute of a new day), the newest seven are kept. The help says how to restore one.
+
+### Fixed
+- Windows shutdown or restart: the main window answers `WM_QUERYENDSESSION` by writing the pending minute at once, and `WM_ENDSESSION` closes cleanly. Before, the last minute (up to 60 s of traffic) could be lost when Windows did not wait for `ApplicationExit`.
+
 ## v1.0.71.57.1211.2026 — 2026-12-11
 
 Version 1.0: the program has run steadily, so it leaves beta.

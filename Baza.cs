@@ -141,6 +141,9 @@ sealed class Baza : IDisposable
         return redovi;
     }
 
+    /// <summary>A complete, consistent copy of the database in a new file (VACUUM INTO; the file must not exist).</summary>
+    public void Rezerva(string putanja) => Izvrsi($"VACUUM INTO '{putanja.Replace("'", "''")}'");
+
     static string D(DateOnly d) => d.ToString("yyyy-MM-dd");
 
     // ---- writing ----

@@ -346,6 +346,7 @@ sealed class Netmetar : ApplicationContext, IStanje
             glavni.Rezim = bio;
             using var m = mini.Slika();
             m.Save(Path.Combine(snimci, $"{otkucaj:0000}_mini.png"), ImageFormat.Png);
+            using (var k = mini.SlikaKartice()) k.Save(Path.Combine(snimci, $"{otkucaj:0000}_kartica.png"), ImageFormat.Png);
         }
         catch (Exception e) { Podesavanja.Log("Probni snimak nije sačuvan", e); }
     }
@@ -371,6 +372,14 @@ sealed class Netmetar : ApplicationContext, IStanje
         glavni.TraziVeze += OtvoriVeze;
         glavni.TraziMeni += m => meni.Show(m);
         glavni.Sakrivanje += ZapamtiProzor;
+        // Windows asks first (save everything, it may still change its mind), then says it ends (close cleanly)
+        glavni.GasenjeWindowsa += kraj =>
+        {
+            if (kraj) { Kraj(); return; }
+            Upisi();
+            OsveziZbirove();
+            p.Sacuvaj();
+        };
         // the window really closes only when Windows asks it to (shutdown, Task Manager): the program then ends cleanly
         glavni.FormClosed += (_, _) => Izlaz();
         PostaviGeometriju();
@@ -516,6 +525,27 @@ sealed class Netmetar : ApplicationContext, IStanje
         catch (Exception e) { Podesavanja.Log("Upis u bazu nije uspeo, pokušavam ponovo za minut", e); }
     }
 
+    const int Rezervi = 7;
+
+    /// <summary>Once a day a copy of the database goes to the "rezerva" folder; the newest seven stay.</summary>
+    void RezervnaKopija()
+    {
+        try
+        {
+            var folder = Path.Combine(Podesavanja.Folder, "rezerva");
+            var cilj = Path.Combine(folder, $"netmetar-{dan:yyyy-MM-dd}.db");
+            if (File.Exists(cilj)) return;
+            Directory.CreateDirectory(folder);
+            var privremeni = cilj + ".tmp";
+            if (File.Exists(privremeni)) File.Delete(privremeni);
+            baza.Rezerva(privremeni);   // a consistent copy, made by SQLite itself while the program keeps writing
+            File.Move(privremeni, cilj);
+            foreach (var stari in Directory.GetFiles(folder, "netmetar-*.db").OrderDescending().Skip(Rezervi))
+                File.Delete(stari);
+        }
+        catch (Exception e) { Podesavanja.Log("Rezervna kopija baze nije napravljena", e); }
+    }
+
     /// <summary>Exact bytes from the helper: added to today's per-program totals and queued for the database.</summary>
     void DodajMereno(Dictionary<string, (long d, long u)> sek)
     {
@@ -589,6 +619,7 @@ sealed class Netmetar : ApplicationContext, IStanje
             {
                 baza.Sazmi(dan);
                 sazeto = dan;
+                RezervnaKopija();
             }
             period = baza.UskladiPeriode(p.DanReseta, dan);
             kesDanas = Zbir(baza.Zbir(dan, dan));
@@ -618,6 +649,8 @@ sealed class Netmetar : ApplicationContext, IStanje
     public long Danas => kesDanas + Zbir(Cekanje());
     public long Nedelja => kesNedelja + Zbir(Cekanje());
     public long Mesec => kesMesec + Zbir(Cekanje());
+    public (DateOnly pocetak, DateOnly kraj) Period => period;
+    public IReadOnlyDictionary<string, (long d, long u)> ProgramiDanas => bajtoviDanas;
     public int ResetZa => Math.Max(1, period.kraj.AddDays(1).DayNumber - DateOnly.FromDateTime(DateTime.Today).DayNumber);
 
     /// <summary>Data for a history screen; the database part is cached until the next minute.</summary>
@@ -1195,6 +1228,7 @@ sealed class Netmetar : ApplicationContext, IStanje
         }
         glavni.IstorijaProgrami = false;
         using (var m = mini.Slika()) m.Save(Path.Combine(folder, "mini.png"), ImageFormat.Png);
+        using (var k = mini.SlikaKartice()) k.Save(Path.Combine(folder, "kartica.png"), ImageFormat.Png);
         using (var dlg = new PodesavanjaDijalog(p, merac.Imena, ikona) { StartPosition = FormStartPosition.Manual, Location = new Point(-10000, -10000), ShowInTaskbar = false })
         {
             dlg.Show();
