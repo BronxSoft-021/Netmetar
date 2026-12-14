@@ -1,5 +1,13 @@
 # BronxSoft Netmetar — Changelog
 
+## v1.0.75.60.1214.2026 — 2026-12-14
+
+### Added
+- Search in the Help window: just type (the SEARCH field in the case, top right). Only the parts that contain every typed word stay, the matches are marked, accents do not matter (`cuvar` finds `Čuvar`), and the field shows how many items match. Backspace deletes a letter, Esc or × clears the search, a second Esc closes the help.
+
+### Changed
+- Help filled in: the language option, the rest of Options with a pointer to where each is explained, the icon menu, only one copy running, and where else the help opens from.
+
 ## v1.0.74.59.1214.2026 — 2026-12-14
 
 ### Changed

@@ -27,6 +27,7 @@ Pokretanje:
 Podaci: %APPDATA%\BronxSoft Netmetar\ (netmetar.db, podesavanja.json, greske.log)
 
 Verzije (broj se raÄuna iz istorije u Izmene.cs: 0.Y.Z, Y = sve novo, Z = sve dorade; nikad na nulu):
+- 1.0.75.60.1214.2026  (14. 12. 2026) pretraga u pomoći (samo kucaj), dopunjena pomoć
 - 1.0.74.59.1214.2026  (14. 12. 2026) broj verzije sitno dole na kućištu, ne više u zaglavlju
 - 1.0.74.58.1214.2026  (14. 12. 2026) kartica iznad mini prikaza (programi sada, danas, mesec i procena da li limit drži); dnevna rezervna kopija baze (7 dana, folder rezerva); upis odmah kad se Windows gasi
 - 1.0.71.57.1211.2026  (11. 12. 2026) verzija 1.0; nove oznake verzija 1.0.Y.Z.MMDD.GGGG; sređeni prevodi i pomoć; merač ne gubi podatke posle zastoja; Setup čeka da se program zatvori

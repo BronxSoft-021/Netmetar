@@ -50,11 +50,17 @@ abstract class LcdDijalog : Form
 
     float Faktor => Width / (float)DW;
 
-    bool NaDugmetu(Point p)
-    {
-        var t = new PointF(p.X / Faktor, p.Y / Faktor);
-        return zatvoriR.Contains(t) || iksR.Contains(t);
-    }
+    PointF UDizajn(Point p) => new(p.X / Faktor, p.Y / Faktor);
+
+    bool NaDugmetu(Point p) => zatvoriR.Contains(UDizajn(p)) || iksR.Contains(UDizajn(p));
+
+    /// <summary>A place of the dialog that takes clicks instead of dragging (design pixels).</summary>
+    protected virtual bool Aktivno(PointF t) => false;
+
+    /// <summary>Left click on an active place; true when it was used.</summary>
+    protected virtual bool Klik(PointF t) => false;
+
+    protected virtual Cursor KursorZa(PointF t) => Cursors.Default;
 
     const int WM_NCHITTEST = 0x84;
 
@@ -65,10 +71,10 @@ abstract class LcdDijalog : Form
         if (m.Msg != WM_NCHITTEST || (int)m.Result != 1) return;  // 1 = HTCLIENT
         long l = m.LParam.ToInt64();
         var p = PointToClient(new Point((short)(l & 0xFFFF), (short)((l >> 16) & 0xFFFF)));
-        if (!NaDugmetu(p)) m.Result = (IntPtr)2;  // HTCAPTION
+        if (!NaDugmetu(p) && !Aktivno(UDizajn(p))) m.Result = (IntPtr)2;  // HTCAPTION
     }
 
-    void Pomeri(int pikseli)
+    protected void Pomeri(int pikseli)
     {
         int novo = Math.Clamp(Pomak + pikseli, 0, Math.Max(0, Ukupno - ListaVisina));
         if (novo == Pomak) return;
@@ -101,13 +107,13 @@ abstract class LcdDijalog : Form
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
-        if (e.Button == MouseButtons.Left && NaDugmetu(e.Location)) Close();
+        if (e.Button == MouseButtons.Left && !Klik(UDizajn(e.Location)) && NaDugmetu(e.Location)) Close();
         base.OnMouseUp(e);
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        Cursor = NaDugmetu(e.Location) ? Cursors.Hand : Cursors.Default;
+        Cursor = NaDugmetu(e.Location) ? Cursors.Hand : KursorZa(UDizajn(e.Location));
         base.OnMouseMove(e);
     }
 
@@ -159,7 +165,7 @@ abstract class LcdDijalog : Form
         return bmp;
     }
 
-    void Osvezi()
+    protected void Osvezi()
     {
         if (!IsHandleCreated) return;
         try
@@ -255,20 +261,30 @@ sealed class OProgramuDijalog : LcdDijalog
     }
 }
 
-/// <summary>Help: what each part of the program does and why (text in Pomoc.cs).</summary>
+/// <summary>Help: what each part of the program does and why (text in Pomoc.cs).
+/// Typing searches it: only the parts that contain every typed word stay, and the matches are marked.</summary>
 sealed class PomocDijalog : LcdDijalog
 {
     const int Sirina = 760, Visina = 640;
     const float Levo = 44, Desno = Sirina - 58;
     const int ListaGore = 66, ListaVidi = Visina - 150;
     const int RedTeksta = 22, RedNaslova = 34, IzaStavke = 7, IzaOdeljka = 16;
+    const int NajduziUpit = 40;
     static readonly RectangleF EkranR = new(16, 50, Sirina - 32, Visina - 118);
+    static readonly RectangleF PoljeR = new(Sirina - 384, 13, 300, 30);   // in the case, between the title and the X
+    static readonly RectangleF BrisiR = new(PoljeR.Right - 30, PoljeR.Top, 30, PoljeR.Height);
     static readonly Color BojaTeksta = Color.FromArgb(232, 238, 244, 240);
+    static readonly Color BojaPogotka = Color.FromArgb(95, 0xff, 0xb8, 0x4d);
 
+    sealed record Stavka(string[] Linije, string Trazi);
+    sealed record Deo(string Naslov, string Trazi, Stavka[] Stavke);
     sealed record Red(string Tekst, float Y, bool Naslov, bool Tacka);
 
+    readonly Deo[] delovi;
     readonly List<Red> redovi = [];
-    readonly int ukupno;
+    int ukupno, pogodaka;
+    string upit = "";
+    string[] reci = [];
 
     protected override int ListaVisina => ListaVidi;
     protected override int Ukupno => ukupno;
@@ -276,20 +292,73 @@ sealed class PomocDijalog : LcdDijalog
     public PomocDijalog(Icon ikona, int roditeljSirina = 0)
         : base(ikona, Jez.T("Pomoć", "Help"), Sirina, Visina, roditeljSirina, 0.75f)
     {
-        // the language cannot change while the dialog is open, so the text is laid out once
+        // the language cannot change while the dialog is open, so the text is wrapped once
         var f = Crtac.Citanje(15);
-        float y = 0;
-        foreach (var o in Pomoc.Spisak)
+        delovi = [.. Pomoc.Spisak.Select(o =>
         {
-            redovi.Add(new Red(Jez.Izaberi(o.Naslov), y, true, false));
-            y += RedNaslova;
-            foreach (var stavka in o.Stavke)
+            var naslov = Jez.Izaberi(o.Naslov);
+            var stavke = o.Stavke.Select(s =>
             {
-                bool prvi = true;
-                foreach (var linija in Prelomi(Jez.Izaberi(stavka), f, Desno - Levo - 16))
+                var tekst = Jez.Izaberi(s);
+                return new Stavka([.. Prelomi(tekst, f, Desno - Levo - 16)], Normalno(tekst));
+            }).ToArray();
+            return new Deo(naslov, Normalno(naslov), stavke);
+        })];
+        Rasporedi();
+    }
+
+    /// <summary>The search text; setting it lays the list out again from the top.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string Upit
+    {
+        get => upit;
+        set
+        {
+            upit = value.Length > NajduziUpit ? value[..NajduziUpit] : value;
+            reci = Normalno(upit).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            Pomak = 0;
+            Rasporedi();
+            Osvezi();
+        }
+    }
+
+    /// <summary>Lower case without accents, one letter for one letter (so places in it are places in the text).</summary>
+    static string Normalno(string s)
+    {
+        var b = new char[s.Length];
+        for (int i = 0; i < s.Length; i++)
+        {
+            char c = char.ToLowerInvariant(s[i]);
+            b[i] = c switch
+            {
+                'đ' => 'd',
+                _ when c < 128 => c,
+                _ => c.ToString().Normalize(System.Text.NormalizationForm.FormD)[0],
+            };
+        }
+        return new string(b);
+    }
+
+    bool Sadrzi(string trazi) => reci.All(trazi.Contains);
+
+    void Rasporedi()
+    {
+        redovi.Clear();
+        pogodaka = 0;
+        float y = 0;
+        foreach (var d in delovi)
+        {
+            bool ceo = reci.Length == 0 || Sadrzi(d.Trazi);
+            var stavke = ceo ? d.Stavke : [.. d.Stavke.Where(s => Sadrzi(d.Trazi + " " + s.Trazi))];
+            if (stavke.Length == 0) continue;
+            if (reci.Length > 0) pogodaka += stavke.Length;
+            redovi.Add(new Red(d.Naslov, y, true, false));
+            y += RedNaslova;
+            foreach (var s in stavke)
+            {
+                for (int i = 0; i < s.Linije.Length; i++)
                 {
-                    redovi.Add(new Red(linija, y, false, prvi));
-                    prvi = false;
+                    redovi.Add(new Red(s.Linije[i], y, false, i == 0));
                     y += RedTeksta;
                 }
                 y += IzaStavke;
@@ -317,9 +386,81 @@ sealed class PomocDijalog : LcdDijalog
         return linije;
     }
 
+    // ---- typing and the search field ----
+
+    protected override bool Aktivno(PointF t) => PoljeR.Contains(t);
+    protected override Cursor KursorZa(PointF t) =>
+        upit.Length > 0 && BrisiR.Contains(t) ? Cursors.Hand : PoljeR.Contains(t) ? Cursors.IBeam : Cursors.Default;
+
+    protected override bool Klik(PointF t)
+    {
+        if (!PoljeR.Contains(t)) return false;
+        if (upit.Length > 0 && BrisiR.Contains(t)) Upit = "";
+        return true;   // the field takes the click; typing works anywhere in the dialog
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        // with a search, Esc clears it first and Enter does nothing (it closes only an unsearched help)
+        if (upit.Length > 0 && e.KeyCode is Keys.Escape or Keys.Enter)
+        {
+            if (e.KeyCode == Keys.Escape) Upit = "";
+            e.Handled = e.SuppressKeyPress = true;
+            return;
+        }
+        if (e.Control && e.KeyCode == Keys.Back) { Upit = ""; e.Handled = e.SuppressKeyPress = true; return; }
+        base.OnKeyDown(e);
+    }
+
+    protected override void OnKeyPress(KeyPressEventArgs e)
+    {
+        if (e.KeyChar == '\b') { if (upit.Length > 0) Upit = upit[..^1]; }
+        else if (!char.IsControl(e.KeyChar) && !(e.KeyChar == ' ' && upit.Length == 0)) Upit = upit + e.KeyChar;
+        e.Handled = true;
+        base.OnKeyPress(e);
+    }
+
+    void CrtajPolje(Crtac c, Graphics g)
+    {
+        c.Ekran(PoljeR, PoljeR.Height / 2);
+        float cy = PoljeR.Top + PoljeR.Height / 2;
+        c.Lupa(PoljeR.Left + 19, cy, 6.5f, upit.Length > 0 ? Crtac.Cifra : Crtac.Priguseno);
+        var f = Crtac.Citanje(15);
+        float x = PoljeR.Left + 36, kraj = PoljeR.Right - (upit.Length > 0 ? 34 : 14);
+        if (upit.Length == 0)
+        {
+            c.Tekst(x, cy + 5.5f, Jez.T("TRAŽI - SAMO KUCAJ", "SEARCH - JUST TYPE"), Crtac.Obican(12, 110), Crtac.Priguseno);
+            return;
+        }
+        // number of matching items on the right, the typed text (its end, when long) on the left
+        var broj = pogodaka.ToString();
+        var bf = Crtac.Obican(12, 105);
+        float bs = c.Tekst(kraj, cy + 5, broj, bf, pogodaka == 0 ? Crtac.Upozorenje : Crtac.Priguseno, 'd');
+        kraj -= bs + 8;
+        var vidi = upit;
+        while (vidi.Length > 1 && f.Sirina(vidi) > kraj - x - 4) vidi = vidi[1..];
+        float s = c.Tekst(x, cy + 5.5f, vidi, f, Crtac.Cifra);
+        c.Pravougaonik(new RectangleF(x + s + 2, cy - 8, 1.8f, 16), Crtac.Cifra);   // caret
+        c.Iks(BrisiR.Left + BrisiR.Width / 2 - 2, cy, 5, Crtac.Priguseno, 2.2f);
+    }
+
+    /// <summary>Marks every typed word in one line of text (a word broken over two lines is not marked).</summary>
+    void Oznaci(Crtac c, string linija, float x, float y, Pismo f)
+    {
+        if (reci.Length == 0) return;
+        var n = Normalno(linija);
+        foreach (var rec in reci)
+            for (int i = n.IndexOf(rec, StringComparison.Ordinal); i >= 0; i = n.IndexOf(rec, i + rec.Length, StringComparison.Ordinal))
+            {
+                float od = f.Sirina(linija[..i]), sirina = f.Sirina(linija.Substring(i, rec.Length));
+                c.Pravougaonik(new RectangleF(x + od - 1, y - f.Px * 0.92f, sirina + 2, f.Px * 1.22f), BojaPogotka);
+            }
+    }
+
     protected override void Crtaj(Graphics g)
     {
         var c = Okvir(g, Jez.T("POMOĆ", "HELP"), EkranR);
+        CrtajPolje(c, g);
         var naslov = Crtac.Obican(15, 112);
         var tekst = Crtac.Citanje(15);
 
@@ -331,14 +472,22 @@ sealed class PomocDijalog : LcdDijalog
             if (y + RedNaslova < ListaGore || y > ListaGore + ListaVisina) continue;
             if (r.Naslov)
             {
+                Oznaci(c, r.Tekst, Levo, y + 18, naslov);
                 c.Tekst(Levo, y + 18, r.Tekst, naslov, Crtac.Cifra);
                 c.Crta(Levo, Desno, y + 26, Crtac.Linija, 1.5f);
                 continue;
             }
             if (r.Tacka) c.Pravougaonik(new RectangleF(Levo + 2, y + 9, 5, 5), Crtac.Cifra);
+            Oznaci(c, r.Tekst, Levo + 16, y + 16, tekst);
             c.Tekst(Levo + 16, y + 16, r.Tekst, tekst, BojaTeksta);
         }
         g.Clip = staro;
+
+        if (redovi.Count == 0)
+        {
+            c.Tekst(DW / 2f, ListaGore + 60, Jez.T("NIŠTA NIJE NAĐENO", "NOTHING FOUND"), Crtac.Obican(16, 112), Crtac.Cifra, 'c');
+            c.Tekst(DW / 2f, ListaGore + 92, Jez.T("Probaj kraću reč. Esc briše pretragu.", "Try a shorter word. Esc clears the search."), tekst, Crtac.Priguseno, 'c');
+        }
 
         Klizac(c, DW - 40, ListaGore);
         DugmeZatvori(c);

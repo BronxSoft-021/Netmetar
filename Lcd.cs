@@ -479,6 +479,16 @@ sealed class Crtac
         G.FillEllipse(rupa, cx - r * 0.3f, cy - r * 0.3f, r * 0.6f, r * 0.6f);
     }
 
+    /// <summary>Magnifier (search) icon: ring with a handle, the ring centered at cx, cy.</summary>
+    public void Lupa(float cx, float cy, float r, Color boja)
+    {
+        using var pen = new Pen(boja, 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        G.DrawEllipse(pen, cx - r, cy - r, 2 * r, 2 * r);
+        pen.Width = 2.8f;
+        float k = r * 0.7071f;
+        G.DrawLine(pen, cx + k + 0.5f, cy + k + 0.5f, cx + k + r * 0.75f, cy + k + r * 0.75f);
+    }
+
     /// <summary>Info icon: ring with an "i".</summary>
     public void Info(float cx, float cy, float r, Color boja)
     {

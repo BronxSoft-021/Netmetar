@@ -1259,6 +1259,13 @@ sealed class Netmetar : ApplicationContext, IStanje
             int strana = 1;
             foreach (var slika in d.SveStrane())
                 using (slika) slika.Save(Path.Combine(folder, $"pomoc_{strana++}.png"), ImageFormat.Png);
+            // the search: one word that is found, and one that is not
+            d.Upit = Jez.T("limit", "limit");
+            using (var slika = d.Slika()) slika.Save(Path.Combine(folder, "pomoc_trazi.png"), ImageFormat.Png);
+            d.Upit = "cuvar tiho";
+            using (var slika = d.Slika()) slika.Save(Path.Combine(folder, "pomoc_trazi2.png"), ImageFormat.Png);
+            d.Upit = "xyzq";
+            using (var slika = d.Slika()) slika.Save(Path.Combine(folder, "pomoc_nista.png"), ImageFormat.Png);
         }
 
         // how long each part of one second takes (milliseconds)
