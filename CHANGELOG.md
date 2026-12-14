@@ -1,5 +1,11 @@
 # BronxSoft Netmetar — Changelog
 
+## v1.0.74.59.1214.2026 — 2026-12-14
+
+### Changed
+- The version pill is gone from the header (it collided with TRANSFER during a big transfer): the number is printed small on the case under ABOUT, like a model plate. About still shows it with the history.
+- README: a picture of the card above the mini display; the pictures show the new header.
+
 ## v1.0.74.58.1214.2026 — 2026-12-14
 
 ### Added

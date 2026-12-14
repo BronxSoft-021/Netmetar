@@ -65,9 +65,6 @@ sealed class GlavniProzor : Form
     static readonly RectangleF EkranR = new(33, 74, 1120, 655);
     static readonly RectangleF PodesavanjaR = new(790, 28, 240, 34);
     // own title-bar parts (the window has no Windows frame)
-    // the version pill ends where the separator starts; its width follows the number (1.0.Y.Z.MMDD.YYYY is long)
-    static RectangleF VerzijaR => new(768 - SirinaVerzije, 31, SirinaVerzije, 28);
-    static float SirinaVerzije => Math.Max(128, Crtac.Obican(14).Sirina(Podesavanja.VerzijaOznaka) + 28);
     static readonly RectangleF MinR = new(1040, 24, 52, 44);
     // programs online: the "ONLINE NOW" heading opens the full list; in the list the title goes back
     static readonly RectangleF ProgramiR = new(60, 506, 1065, 34);
@@ -541,7 +538,6 @@ sealed class GlavniProzor : Form
     {
         c.Kuciste(new RectangleF(0, 0, W, H), 46);
         c.Tekst(43, 52, "BRONXSOFT · NETMETAR", Crtac.Obican(20, 124), Crtac.NatpisKucista);
-        c.Oval(VerzijaR, Podesavanja.VerzijaOznaka, Crtac.Obican(14), Color.FromArgb(0xe4, 0xe2, 0xdb), Color.FromArgb(0xbf, 0xbd, 0xb5), Crtac.NatpisKucista);
         c.Pravougaonik(new RectangleF(779, 36, 2, 20), Color.FromArgb(0xc0, 0xbe, 0xb7));
         c.Minus(1066, 46, 9, Crtac.NatpisKucista);
         c.Iks(1122, 46, 8.5f, Crtac.NatpisKucista);
@@ -555,6 +551,9 @@ sealed class GlavniProzor : Form
             c.Dugme(dugmadR[i], Natpis(k), k == Rezim || (k == "mes" && Rezim == "mesdani") || (k == "ss" && s.Pauza), pritisnuto == k);
         }
         c.DugmeAkcija(oProgramuR, NatpisOProgramu, 'i', pritisnuto == "oprogramu");
+        // the version is printed small on the case under ABOUT, like the model plate of a device; the header stays free
+        // for the name, a transfer in progress and the state
+        c.Tekst(oProgramuR.Right - 4, 845, Podesavanja.VerzijaOznaka.ToUpperInvariant(), Crtac.Obican(12, 112), Color.FromArgb(150, Crtac.NatpisKucista), 'd');
     }
 
     void CrtajUzivo(Crtac c)

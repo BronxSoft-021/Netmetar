@@ -45,6 +45,11 @@ static class Izmene
     public static readonly Unos[] Spisak = Numerisi(
     [
         new("14.12.2026",
+        [],
+        [
+            "Broj verzije dole na kućištu | Version number at the bottom of the case",
+        ], ""),
+        new("14.12.2026",
         [
             "Kartica iznad mini prikaza pod mišem | A card above the mini display on hover",
             "Procena meseca: da li limit drži | Month forecast: will the limit hold",

@@ -48,6 +48,10 @@ The program sends nothing to the internet; it only measures the traffic on this 
 
 ![Mini display](docs/slike/en/mini.png)
 
+Rest the mouse on it and a **card** shows the programs online now, today, the billing month and the pace - whether the monthly limit will hold:
+
+![Card above the mini display](docs/slike/en/card.png)
+
 ### Installation
 
 1. Download **`BronxSoft-Netmetar-Setup-….exe`** from the [Releases](../../releases) page and run it.
@@ -131,6 +135,10 @@ Program ne šalje ništa na internet; samo meri saobraćaj na ovom računaru.
 **Mini prikaz** iznad sata:
 
 ![Mini prikaz](docs/slike/sr/mini.png)
+
+Kad miš zastane na njemu, **kartica** pokaže programe koji su sada na internetu, danas, obračunski mesec i tempo - da li će mesečni limit držati:
+
+![Kartica iznad mini prikaza](docs/slike/sr/card.png)
 
 ### Instalacija
 
