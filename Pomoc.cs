@@ -13,7 +13,7 @@ static class Pomoc
             "Meri koliko podataka prolazi kroz mrežnu karticu ovog računara: brzinu uživo i zbir po danu, nedelji i mesecu. | It measures how much data passes through the network card of this computer: live speed and totals per day, week and month.",
             "Zašto: da znaš koliko si potrošio i koliko je ostalo do kraja obračunskog meseca, bez čekanja na podatke provajdera. | Why: so you know how much you used and how long the billing month still lasts, without waiting for your provider's figures.",
             "Ništa ne šalje na internet i ne traži prava administratora (traži ih samo pomoćni merač, ako se uključi tačna potrošnja po programu). Svi podaci ostaju na ovom računaru. | It sends nothing to the internet and needs no administrator rights (only the helper meter asks for them, if exact traffic per program is turned on). All data stays on this computer.",
-            "Verzija se piše 1.0.Y.Z.MMDD.GGGG: Y je broj svih novih stvari od početka, Z broj svih dorada i ispravki, a na kraju je datum izdanja. Spisak je u O PROGRAMU → ŠTA JE NOVO. | The version is written 1.0.Y.Z.MMDD.YYYY: Y counts every new thing since the start, Z every refinement and fix, and the release date comes last. The list is in ABOUT → WHAT'S NEW.",
+            "Verzija se piše 1.F.Y.Z: F je faza programa, Y broj svih novih stvari od početka, a Z broj svih dorada i ispravki. Spisak sa datumima je u O PROGRAMU → ŠTA JE NOVO. | The version is written 1.F.Y.Z: F is the phase of the program, Y counts every new thing since the start and Z every refinement and fix. The list with the dates is in ABOUT → WHAT'S NEW.",
         ]),
         new("BRZINA I GRAFIKON | SPEED AND GRAPH",
         [

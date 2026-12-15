@@ -11,8 +11,8 @@
 A simple internet traffic meter for Windows in the look of an old LCD display, without a pile of options.
 The program speaks English and Serbian (Options → Language).
 
-**Version 1.0** - the number is `1.0.Y.Z.MMDD.YYYY`: Y counts every new thing since the start, Z every
-refinement and fix, and the release date comes last. The full list is in the program (ABOUT → WHAT'S NEW) and in
+**Version 1.0** - the number is `1.F.Y.Z`: F is the phase of the program, Y counts every new thing since the
+start and Z every refinement and fix. The full list with the dates is in the program (ABOUT → WHAT'S NEW) and in
 [CHANGELOG.md](CHANGELOG.md).
 
 ### Features
@@ -99,8 +99,8 @@ the SIL Open Font License 1.1; the list is in [Licence.txt](Licence.txt).
 Jednostavan merač internet saobraćaja za Windows, u izgledu starog LCD displeja, bez gomile opcija.
 Program je na engleskom i srpskom (Opcije → Jezik).
 
-**Verzija 1.0** - broj je `1.0.Y.Z.MMDD.GGGG`: Y je broj svih novih stvari od početka, Z broj svih dorada i
-ispravki, a na kraju je datum izdanja. Ceo spisak je u programu (O PROGRAMU → ŠTA JE NOVO) i u
+**Verzija 1.0** - broj je `1.F.Y.Z`: F je faza programa, Y broj svih novih stvari od početka, a Z broj svih
+dorada i ispravki. Ceo spisak sa datumima je u programu (O PROGRAMU → ŠTA JE NOVO) i u
 [CHANGELOG.md](CHANGELOG.md).
 
 ### Šta radi

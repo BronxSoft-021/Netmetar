@@ -1,5 +1,10 @@
 # BronxSoft Netmetar — Changelog
 
+## v1.0.75.61 — 2026-12-15
+
+### Changed
+- Version numbers no longer carry the date: `1.F.Y.Z`, where F is the phase of the program (0 now), Y every new thing and Z every refinement since the start. Versions released before today keep their numbers.
+
 ## v1.0.75.60.1214.2026 — 2026-12-14
 
 ### Added

@@ -2,8 +2,9 @@
 // Every change that matters to the user = a new entry ON TOP: date, what was NEW and what was a REFINEMENT or fix.
 // The number is never written by hand (same rule as Bronxamp): Y counts every new thing since the start and Z every
 // refinement or fix, and neither ever goes back to zero. Numerisi works it out from the lists.
-// From 1.0 (11. 12. 2026, the program is stable) an entry without a phase is 1.0.Y.Z.MMDD.YYYY (the date of the entry);
-// the older entries keep 0.Y.Z with their phase ("beta"). Windows keeps only four parts, so the .exe gets 1.0.Y.Z (BrojFajla).
+// From 15. 12. 2026 the number is 1.F.Y.Z without a date: F is the phase, the last argument of an entry ("" = 0, "1", "2"...).
+// The versions of 11 - 14. 12. 2026 keep the number they were released under, 1.0.Y.Z.MMDD.YYYY, and the ones before 1.0
+// keep 0.Y.Z with "beta". The .exe gets the four parts (BrojFajla).
 // The label (Novo / Dorada) is computed from the lists. The top entry is the current version.
 // Keep every line short (about 45 characters): the list does not wrap.
 // A line is "srpski | english" (the text after " | " is shown when English is chosen).
@@ -13,14 +14,17 @@ static class Izmene
 {
     public sealed record Unos(string Datum, string[] Nove, string[] Dorade, string Faza = "beta")
     {
-        /// <summary>The number, worked out from the whole history (1.0.Y.Z.MMDD.YYYY, before 1.0: 0.Y.Z); never typed by hand.</summary>
+        /// <summary>The number, worked out from the whole history (1.F.Y.Z, before 1.0: 0.Y.Z); never typed by hand.</summary>
         public string Broj { get; internal set; } = "";
 
-        /// <summary>The four-part number for the .exe and the Setup (Windows keeps no more): 1.0.Y.Z.</summary>
+        /// <summary>The four-part number for the .exe and the Setup (Windows keeps no more): 1.F.Y.Z.</summary>
         public string BrojFajla { get; internal set; } = "";
 
-        /// <summary>The number with its phase, as the lists show it: "1.0.71.57.1211.2026", "0.70.53 beta".</summary>
-        public string Prikaz => Faza.Length == 0 ? Broj : $"{Broj} {Jez.T(Faza, Faza == "beta" ? "beta" : Faza)}";
+        /// <summary>The number with its phase, as the lists show it: "1.0.75.61", "0.70.53 beta".</summary>
+        public string Prikaz => Beta ? $"{Broj} beta" : Broj;
+
+        /// <summary>Before 1.0.</summary>
+        public bool Beta => Faza == "beta";
 
         /// <summary>All the lines of this version, the new things first.</summary>
         public string[] Stavke => [.. Nove, .. Dorade];
@@ -44,6 +48,11 @@ static class Izmene
 
     public static readonly Unos[] Spisak = Numerisi(
     [
+        new("15.12.2026",
+        [],
+        [
+            "Broj verzije bez datuma: 1.F.Y.Z | Version number without a date: 1.F.Y.Z",
+        ], ""),
         new("14.12.2026",
         [
             "Pretraga u pomoći: samo kucaj | Search in the help: just type",
@@ -378,7 +387,7 @@ static class Izmene
     ]);
 
     /// <summary>
-    /// 0.Y.Z counted from the whole history: Y is every new thing since the start, Z every refinement or fix.
+    /// 1.F.Y.Z (before 1.0: 0.Y.Z) counted from the whole history: Y is every new thing since the start, Z every refinement or fix.
     /// Neither ever goes back to zero (the same rule as Bronxamp), so the top entry carries the totals.
     /// </summary>
     static Unos[] Numerisi(Unos[] sve)
@@ -388,11 +397,12 @@ static class Izmene
         {
             novih += u.Nove.Length;
             dorada += u.Dorade.Length;
-            if (u.Faza.Length == 0)
+            if (!u.Beta)
             {
+                int faza = u.Faza.Length == 0 ? 0 : int.Parse(u.Faza);
                 var dan = DateTime.ParseExact(u.Datum, "dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture);
-                u.BrojFajla = $"1.0.{novih}.{dorada}";
-                u.Broj = $"{u.BrojFajla}.{dan:MMdd}.{dan:yyyy}";
+                u.BrojFajla = $"1.{faza}.{novih}.{dorada}";
+                u.Broj = dan < new DateTime(2026, 12, 15) ? $"{u.BrojFajla}.{dan:MMdd}.{dan:yyyy}" : u.BrojFajla;
             }
             else u.Broj = u.BrojFajla = $"0.{novih}.{dorada}";
         }
